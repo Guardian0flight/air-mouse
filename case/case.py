@@ -29,6 +29,7 @@ GLASS_RECESS = 0.5                    # screen sits in a shallow recess on the f
 BOARD_T = 10.8                        # glass front to tallest part on the back (measured 0.424")
 USB_Y = -0.66 + 2.0 - 0.05 * 25.4     # USB-C centre along Y (left edge); test fits: +2 mm, then 0.05" back toward the bottom
 USB_DEPTH = 8.1                       # glass front to USB-C centre (measured 0.318")
+USB_DZ = 1.0                          # test fit: USB-C opening raised 1 mm toward the screen face
 SIDE_BTN_DEPTH = 8.1                  # glass front to centre of PWR/BOOT/RST (measured 0.318")
 PWR_Y, BOOT_Y, RST_Y = 9.24, 0.04, -8.46  # side buttons along Y (right edge): PWR is the top one
 PWR_DZ = 1.0                          # test fit: PWR pad + nub raised 1 mm toward the screen face
@@ -194,7 +195,7 @@ def build():
         body = body.cut(box(x, y, H - SKIN - 1, 15.6, 15.6, 1 + SKIN - CHOC_PLATE))
 
     # ---- side openings ----
-    usb_z = GLASS_FRONT_Z - USB_DEPTH
+    usb_z = GLASS_FRONT_Z - USB_DEPTH + USB_DZ
     usb = (cq.Workplane("YZ").workplane(offset=-W / 2 - 1).center(USB_Y, usb_z)
            .rect(12.6, 7.0).extrude(WALL + 3).edges("|X").fillet(3.0))
     body = body.cut(usb)
