@@ -1,10 +1,14 @@
 # Shire Air Mouse
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+![Vibecoded with Claude Code](https://img.shields.io/badge/vibecoded-with%20Claude%20Code-8A63D2.svg)
 
 A handheld Bluetooth air mouse and remote for a Linux home-theatre PC, with a
 Lord-of-the-Rings Shire theme: leafy greens, elven leaf-brooch art and a hobbit door that
 opens when it starts up and closes when it switches off.
+
+This project is **vibecoded**: built by talking to an AI coding agent rather than writing
+the code by hand ([more below](#how-it-was-made)).
 
 - **Air mouse**: point and tilt to move the pointer (gyro), with physical left/right click
   switches and an Air on/off button
@@ -79,6 +83,19 @@ It's a parametric [CadQuery](https://cadquery.readthedocs.io/) model,
 [`case/out/`](case/out). See [BUILD.md](docs/BUILD.md#12-changing-the-case-design) to change it.
 
 ![Case views: the front with a hobbit-door arch around the screen, the back with an engraved leaf, and the inside of both halves](case/out/views.png)
+
+## How it was made
+
+This project is vibecoded. The firmware, the 3D case model, the docs and the release
+automation were written by an AI coding agent
+([Claude Code](https://claude.com/claude-code)), directed through conversation. The
+author decided what to build and how it should look and feel, tested each change on the
+real remote and case, and chose what to keep. The code wasn't written by hand.
+
+What that means for you: everything here has been tested on the author's own remote,
+but it is AI-written code from a hobby project. Read it before you rely on it, and expect
+to find rough edges. Issues and pull requests are welcome. You don't need an AI agent to
+build it yourself: [docs/BUILD.md](docs/BUILD.md) walks through every step by hand.
 
 ## License
 
