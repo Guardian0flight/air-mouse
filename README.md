@@ -61,6 +61,10 @@ pio run -t upload
 Then pair **Shire Air Mouse** from your computer's Bluetooth settings. Print the ready-made
 STL files in [`case/out/`](case/out) (start with `fit_test_head.stl`).
 
+## What's new
+
+See **[CHANGELOG.md](CHANGELOG.md)** for what changed in each release.
+
 ## Make it your own
 
 Colours, names, labels, animations and screen timings are all in a few

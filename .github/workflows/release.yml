@@ -65,6 +65,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # This version's section of CHANGELOG.md goes first, then the flashing notes
+          awk -v v="${VERSION#v}" '
+            /^## \[/ { on = index($0, "## [" v "]") == 1; next }
+            /^\[[^]]*\]: / { on = 0 }
+            on' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then
+            { echo "## What's new"; cat notes.md; echo; echo "---"; echo; cat .github/RELEASE_NOTES.md; } > notes_full.md
+          else
+            cp .github/RELEASE_NOTES.md notes_full.md
+          fi
           gh release create "$VERSION" dist/* \
             --title "Shire Air Mouse $VERSION" \
-            --notes-file .github/RELEASE_NOTES.md
+            --notes-file notes_full.md

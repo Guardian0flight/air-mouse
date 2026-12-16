@@ -21,6 +21,8 @@ PlatformIO lives in its own venv (no global `pio`):
 - Decode a `Guru Meditation` backtrace with
   `~/.platformio/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-addr2line -pfiaC -e .pio/build/airmouse/firmware.elf <addrs>`.
 
+Releases: add the version's section to `CHANGELOG.md` (move it out of *Unreleased*, add the compare link at the bottom), then push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds the merged image and puts that section above `.github/RELEASE_NOTES.md` on the release page.
+
 ### Serial commands (115200, newline-terminated; handled in `poll_serial()` in `src/main.cpp`)
 
 `speed N`, `swap`, `invx`, `invy`, `air`, `cfg`, `btn`, `macros`, `macros reset`, `run N`, `wifi on|off`, plus test hooks:
