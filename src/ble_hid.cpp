@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
+#include <Preferences.h>
 
 static const uint8_t RID_KEYBOARD = 1;
 static const uint8_t RID_MOUSE = 2;
@@ -47,20 +48,297 @@ struct ReportLock {
   ~ReportLock() { xSemaphoreGive(report_mutex); }
 };
 
+// ---------------- Paired computers ----------------
+// The remote keeps a number for each paired ("bonded") computer, stable while it stays
+// paired. One is "selected": only it may connect, using the Bluetooth controller's
+// accept list, so other paired computers nearby can't grab the remote. With none
+// selected (first start, or after forgetting the selected one) any paired computer may
+// connect, and the first that does becomes selected.
+//
+// Pairing mode lets only a computer that isn't paired yet pair. A paired computer that
+// connects meanwhile is kept connected but "on hold" (it gets no input): turned away,
+// a Linux PC reconnects at once, over and over, and blocks the new one. When pairing
+// ends, a computer on hold that isn't the selected one is disconnected.
+//
+// NimBLE calls the callbacks from its own task; they only record what happened, and
+// ble_hid_loop() (main loop) decides. Shared fields are guarded by s_mux.
+
+static const int MAX_KNOWN = CONFIG_BT_NIMBLE_MAX_BONDS;
+static const int MAX_CONNS = CONFIG_BT_NIMBLE_MAX_CONNECTIONS;
+static const uint32_t PAIRING_MS = 60000;
+
+struct Known {
+  NimBLEAddress addr;
+  uint8_t num;
+};
+struct Conn {
+  uint16_t handle;
+  NimBLEAddress id;
+};
+
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+static Known s_known[MAX_KNOWN];   // paired computers and their numbers
+static int s_nknown = 0;
+static Conn s_conns[MAX_CONNS];    // open connections
+static int s_nconn = 0;
+static uint8_t s_sel = 0;          // selected computer number (0 = any paired computer)
+static bool s_pairing = false;
+static uint32_t s_pair_until = 0;
+static uint16_t s_active = BLE_HS_CONN_HANDLE_NONE;  // the connection that gets input
+static uint8_t s_active_num = 0;
+static volatile bool s_dirty = true;     // something happened: ble_hid_loop() re-checks
+static volatile bool s_new_bond = false;
+static NimBLEAddress s_new_addr;
+static volatile uint32_t s_version = 1;
+static NimBLEServer *s_server;
+
+static int known_index(const NimBLEAddress &a) {  // call under s_mux
+  for (int i = 0; i < s_nknown; i++)
+    if (s_known[i].addr == a && s_known[i].addr.getType() == a.getType()) return i;
+  return -1;
+}
+
+static uint8_t number_of(const NimBLEAddress &a) {  // call under s_mux
+  int i = known_index(a);
+  return i < 0 ? 0 : s_known[i].num;
+}
+
+static void save_known() {
+  struct Rec {
+    uint8_t a[6], type, num;
+  } recs[MAX_KNOWN];
+  int n;
+  uint8_t sel;
+  portENTER_CRITICAL(&s_mux);
+  n = s_nknown;
+  for (int i = 0; i < n; i++) {
+    memcpy(recs[i].a, s_known[i].addr.getNative(), 6);
+    recs[i].type = s_known[i].addr.getType();
+    recs[i].num = s_known[i].num;
+  }
+  sel = s_sel;
+  portEXIT_CRITICAL(&s_mux);
+  Preferences p;
+  p.begin("bt", false);
+  p.putBytes("known", recs, n * sizeof(Rec));
+  p.putUChar("sel", sel);
+  p.end();
+}
+
+static void load_known() {
+  struct Rec {
+    uint8_t a[6], type, num;
+  } recs[MAX_KNOWN];
+  Preferences p;
+  size_t len = 0;
+  uint8_t sel = 0;
+  if (p.begin("bt", true)) {
+    len = p.getBytes("known", recs, sizeof(recs));
+    sel = p.getUChar("sel", 0);
+    p.end();
+  }
+  portENTER_CRITICAL(&s_mux);
+  s_nknown = 0;
+  for (size_t i = 0; i < len / sizeof(Rec); i++) {
+    ble_addr_t a;  // (not NimBLEAddress(uint8_t[6]): that one reverses the bytes)
+    a.type = recs[i].type;
+    memcpy(a.val, recs[i].a, 6);
+    s_known[s_nknown++] = {NimBLEAddress(a), recs[i].num};
+  }
+  s_sel = sel;
+  portEXIT_CRITICAL(&s_mux);
+}
+
+// Brings the numbered list in line with NimBLE's bonds: new bonds get the lowest free
+// number, forgotten ones drop out (NimBLE also drops the oldest when its list is full).
+static void sync_known() {
+  Known next[MAX_KNOWN];
+  int n = 0;
+  int bonds = NimBLEDevice::getNumBonds();  // (reads flash: not inside the lock)
+  for (int b = 0; b < bonds && n < MAX_KNOWN; b++) next[n++] = {NimBLEDevice::getBondedAddress(b), 0};
+  portENTER_CRITICAL(&s_mux);
+  for (int i = 0; i < n; i++) next[i].num = number_of(next[i].addr);
+  for (int i = 0; i < n; i++) {
+    if (next[i].num) continue;
+    for (uint8_t num = 1;; num++) {
+      bool used = false;
+      for (int j = 0; j < n; j++) used |= next[j].num == num;
+      if (!used) {
+        next[i].num = num;
+        break;
+      }
+    }
+  }
+  bool changed = n != s_nknown;
+  for (int i = 0; i < n && !changed; i++)
+    changed = !(next[i].addr == s_known[i].addr) || next[i].num != s_known[i].num;
+  memcpy(s_known, next, sizeof(Known) * n);  // Known is plain data
+  s_nknown = n;
+  bool sel_ok = false;
+  for (int i = 0; i < n; i++) sel_ok |= s_known[i].num == s_sel;
+  if (!sel_ok && s_sel) {
+    s_sel = 0;
+    changed = true;
+  }
+  portEXIT_CRITICAL(&s_mux);
+  if (changed) {
+    save_known();
+    s_version++;
+  }
+}
+
+// Advertising: only to the selected computer, or to anyone in pairing mode / with
+// none selected. Runs only while nobody who should have the remote is connected.
+static void apply_advertising() {
+  NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
+  adv->stop();
+  while (NimBLEDevice::getWhiteListCount())
+    NimBLEDevice::whiteListRemove(NimBLEDevice::getWhiteListAddress(0));
+  portENTER_CRITICAL(&s_mux);
+  bool pairing = s_pairing;
+  uint8_t sel = s_sel;
+  int k = -1;
+  for (int i = 0; i < s_nknown; i++)
+    if (s_known[i].num == sel) k = i;
+  NimBLEAddress sel_addr = k >= 0 ? s_known[k].addr : NimBLEAddress();
+  bool active = s_active != BLE_HS_CONN_HANDLE_NONE;
+  portEXIT_CRITICAL(&s_mux);
+  bool filter = !pairing && sel && k >= 0;
+  if (filter && !NimBLEDevice::whiteListAdd(sel_addr)) {
+    Serial.println("[ble] couldn't set the accept list; any paired computer may connect");
+    filter = false;
+  }
+  adv->setScanFilter(false, filter);
+  if (pairing || !active) adv->start();
+  if (pairing) Serial.println("[ble] pairing mode: advertising for a new computer");
+  else if (filter) Serial.printf("[ble] advertising for Computer %d only\n", sel);
+  else Serial.println("[ble] advertising for any paired computer");
+}
+
+static void disconnect_others(uint8_t keep_num) {
+  uint16_t drop[MAX_CONNS];
+  int n = 0;
+  portENTER_CRITICAL(&s_mux);
+  for (int i = 0; i < s_nconn; i++)
+    if (!keep_num || number_of(s_conns[i].id) != keep_num) drop[n++] = s_conns[i].handle;
+  portEXIT_CRITICAL(&s_mux);
+  for (int i = 0; i < n; i++) s_server->disconnect(drop[i]);
+}
+
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer *server, ble_gap_conn_desc *desc) override {
-    connected = true;
-    Serial.println("[ble] connected");
+    NimBLEAddress id(desc->peer_id_addr);
+    bool turn_away;
+    portENTER_CRITICAL(&s_mux);
+    if (s_nconn < MAX_CONNS) s_conns[s_nconn++] = {desc->conn_handle, id};
+    // Safety net behind the accept list: the selected computer only, unless pairing
+    turn_away = !s_pairing && s_sel && number_of(id) != s_sel;
+    bool pairing = s_pairing;
+    portEXIT_CRITICAL(&s_mux);
+    Serial.printf("[ble] connected: %s%s\n", id.toString().c_str(), turn_away ? " (not selected: disconnecting)" : "");
+    if (turn_away) server->disconnect(desc->conn_handle);
+    else if (pairing) NimBLEDevice::startAdvertising();  // stay findable for the new computer
+    s_dirty = true;
   }
-  void onDisconnect(NimBLEServer *server) override {
-    connected = false;
-    Serial.println("[ble] disconnected, advertising again");
+  void onDisconnect(NimBLEServer *server, ble_gap_conn_desc *desc) override {
+    portENTER_CRITICAL(&s_mux);
+    for (int i = 0; i < s_nconn; i++)
+      if (s_conns[i].handle == desc->conn_handle) s_conns[i] = s_conns[--s_nconn];
+    if (s_active == desc->conn_handle) {
+      s_active = BLE_HS_CONN_HANDLE_NONE;
+      connected = false;
+    }
+    portEXIT_CRITICAL(&s_mux);
+    Serial.println("[ble] disconnected");
+    s_dirty = true;
   }
   void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
-    Serial.printf("[ble] pairing %s (bonded=%d)\n",
-                  desc->sec_state.encrypted ? "OK" : "FAILED", desc->sec_state.bonded);
+    NimBLEAddress id(desc->peer_id_addr);  // a private address is resolved by now
+    bool turn_away, is_new;
+    portENTER_CRITICAL(&s_mux);
+    for (int i = 0; i < s_nconn; i++)
+      if (s_conns[i].handle == desc->conn_handle) s_conns[i].id = id;
+    is_new = desc->sec_state.bonded && known_index(id) < 0;
+    turn_away = !s_pairing && s_sel && !is_new && number_of(id) != s_sel;
+    portEXIT_CRITICAL(&s_mux);
+    Serial.printf("[ble] pairing %s (bonded=%d%s)\n", desc->sec_state.encrypted ? "OK" : "FAILED",
+                  desc->sec_state.bonded, is_new ? ", new computer" : "");
+    if (turn_away) s_server->disconnect(desc->conn_handle);
+    if (is_new) {
+      s_new_addr = id;
+      s_new_bond = true;
+    }
+    s_dirty = true;
   }
 };
+
+static void set_pairing(bool on) {
+  portENTER_CRITICAL(&s_mux);
+  s_pairing = on;
+  s_pair_until = millis() + PAIRING_MS;
+  portEXIT_CRITICAL(&s_mux);
+  s_dirty = true;
+  s_version++;
+}
+
+void ble_hid_loop() {
+  if (s_pairing && (int32_t)(millis() - s_pair_until) >= 0) {
+    Serial.println("[ble] pairing mode timed out");
+    bt_pair_cancel();
+  }
+  if (!s_dirty) return;
+  s_dirty = false;
+  bool readvertise = false;
+
+  if (s_new_bond) {  // a new computer paired: it becomes the selected one
+    s_new_bond = false;
+    sync_known();
+    portENTER_CRITICAL(&s_mux);
+    uint8_t num = number_of(s_new_addr);
+    if (num) s_sel = num;
+    bool was_pairing = s_pairing;
+    s_pairing = false;
+    portEXIT_CRITICAL(&s_mux);
+    Serial.printf("[ble] paired Computer %d\n", num);
+    save_known();
+    if (was_pairing) disconnect_others(num);
+    readvertise = true;
+  }
+
+  // Which connection gets input: the selected computer's (or, with none selected,
+  // the first one, which then becomes selected once it is paired)
+  portENTER_CRITICAL(&s_mux);
+  uint16_t active = BLE_HS_CONN_HANDLE_NONE;
+  uint8_t active_num = 0;
+  bool auto_select = false;
+  if (!s_pairing) {
+    for (int i = 0; i < s_nconn && active == BLE_HS_CONN_HANDLE_NONE; i++) {
+      uint8_t num = number_of(s_conns[i].id);
+      if (s_sel ? num == s_sel : true) {
+        active = s_conns[i].handle;
+        active_num = num;
+      }
+    }
+    if (!s_sel && active_num) {
+      s_sel = active_num;
+      auto_select = true;
+    }
+  }
+  bool changed = active != s_active || active_num != s_active_num;
+  s_active = active;
+  s_active_num = active_num;
+  connected = active != BLE_HS_CONN_HANDLE_NONE;
+  portEXIT_CRITICAL(&s_mux);
+
+  if (auto_select) {
+    Serial.printf("[ble] Computer %d connected: it is now the selected one\n", active_num);
+    save_known();
+    readvertise = true;
+  }
+  if (readvertise) apply_advertising();
+  else if (changed && active != BLE_HS_CONN_HANDLE_NONE) NimBLEDevice::getAdvertising()->stop();
+  if (changed || readvertise) s_version++;
+}
 
 void ble_hid_begin(const char *name) {
   NimBLEDevice::init(name);
@@ -69,10 +347,10 @@ void ble_hid_begin(const char *name) {
   NimBLEDevice::setSecurityAuth(true, false, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
 
-  NimBLEServer *server = NimBLEDevice::createServer();
-  server->setCallbacks(new ServerCallbacks());
+  s_server = NimBLEDevice::createServer();
+  s_server->setCallbacks(new ServerCallbacks());
 
-  hid = new NimBLEHIDDevice(server);
+  hid = new NimBLEHIDDevice(s_server);
   in_keyboard = hid->inputReport(RID_KEYBOARD);
   in_mouse = hid->inputReport(RID_MOUSE);
   in_media = hid->inputReport(RID_MEDIA);
@@ -83,16 +361,138 @@ void ble_hid_begin(const char *name) {
   hid->startServices();
   hid->setBatteryLevel(100);
 
-  NimBLEAdvertising *adv = server->getAdvertising();
+  NimBLEAdvertising *adv = s_server->getAdvertising();
   adv->setAppearance(0x03C2);  // HID mouse
   adv->addServiceUUID(hid->hidService()->getUUID());
   adv->setScanResponse(true);
-  adv->start();
-  Serial.printf("[ble] advertising as \"%s\" (%s)\n", name,
-                NimBLEDevice::getAddress().toString().c_str());
+
+  load_known();
+  sync_known();
+  Serial.printf("[ble] \"%s\" (%s), %d paired computer(s), selected: %d\n", name,
+                NimBLEDevice::getAddress().toString().c_str(), s_nknown, s_sel);
+  apply_advertising();
 }
 
 bool ble_hid_connected() { return connected; }
+
+// ---- For the Bluetooth panel ----
+int bt_list(BtComputer *out, int max) {
+  int n = 0;
+  portENTER_CRITICAL(&s_mux);
+  for (uint8_t num = 1; num < 32 && n < max && n < s_nknown; num++) {
+    for (int i = 0; i < s_nknown; i++) {
+      if (s_known[i].num != num) continue;
+      bool conn = false;
+      for (int c = 0; c < s_nconn; c++) conn |= number_of(s_conns[c].id) == num;
+      out[n++] = {num, num == s_sel, num == s_active_num && s_active != BLE_HS_CONN_HANDLE_NONE, conn};
+    }
+  }
+  portEXIT_CRITICAL(&s_mux);
+  return n;
+}
+
+uint8_t bt_selected() { return s_sel; }
+
+void bt_renumber() {
+  portENTER_CRITICAL(&s_mux);
+  NimBLEAddress sel_addr;
+  bool had_sel = false;
+  for (int i = 0; i < s_nknown; i++)
+    if (s_known[i].num == s_sel) sel_addr = s_known[i].addr, had_sel = true;
+  s_nknown = 0;  // forget the numbers: sync_known() hands out 1, 2, ... again
+  portEXIT_CRITICAL(&s_mux);
+  sync_known();
+  portENTER_CRITICAL(&s_mux);
+  s_sel = had_sel ? number_of(sel_addr) : 0;
+  portEXIT_CRITICAL(&s_mux);
+  save_known();
+  apply_advertising();
+  s_dirty = true;
+  s_version++;
+}
+
+void bt_print() {
+  portENTER_CRITICAL(&s_mux);
+  Known k[MAX_KNOWN];
+  int n = s_nknown;
+  memcpy(k, s_known, sizeof(Known) * n);
+  int nconn = s_nconn;
+  portEXIT_CRITICAL(&s_mux);
+  for (int i = 0; i < n; i++)
+    Serial.printf("[bt]   Computer %d = %s%s\n", k[i].num, k[i].addr.toString().c_str(), k[i].num == s_sel ? " (selected)" : "");
+  Serial.printf("[bt]   connections %d, advertising %d, accept list:", nconn, NimBLEDevice::getAdvertising()->isAdvertising());
+  for (size_t i = 0; i < NimBLEDevice::getWhiteListCount(); i++)
+    Serial.printf(" %s", NimBLEDevice::getWhiteListAddress(i).toString().c_str());
+  Serial.println();
+}
+uint8_t bt_active() { return connected ? s_active_num : 0; }
+
+void bt_select(uint8_t num) {
+  portENTER_CRITICAL(&s_mux);
+  bool known = false;
+  for (int i = 0; i < s_nknown; i++) known |= s_known[i].num == num;
+  bool same = s_sel == num && !s_pairing;
+  if (known) {
+    s_sel = num;
+    s_pairing = false;
+  }
+  portEXIT_CRITICAL(&s_mux);
+  if (!known || same) return;
+  Serial.printf("[ble] switching to Computer %d\n", num);
+  save_known();
+  apply_advertising();
+  disconnect_others(num);
+  s_dirty = true;
+  s_version++;
+}
+
+void bt_forget(uint8_t num) {
+  NimBLEAddress addr;
+  bool found = false;
+  portENTER_CRITICAL(&s_mux);
+  for (int i = 0; i < s_nknown; i++)
+    if (s_known[i].num == num) {
+      addr = s_known[i].addr;
+      found = true;
+    }
+  portEXIT_CRITICAL(&s_mux);
+  if (!found) return;
+  Serial.printf("[ble] forgetting Computer %d\n", num);
+  uint16_t drop = BLE_HS_CONN_HANDLE_NONE;
+  portENTER_CRITICAL(&s_mux);
+  for (int i = 0; i < s_nconn; i++)
+    if (s_conns[i].id == addr) drop = s_conns[i].handle;
+  portEXIT_CRITICAL(&s_mux);
+  if (drop != BLE_HS_CONN_HANDLE_NONE) s_server->disconnect(drop);
+  NimBLEDevice::deleteBond(addr);
+  sync_known();  // also clears the selection if it was this one
+  apply_advertising();
+  s_dirty = true;
+  s_version++;
+}
+
+void bt_pair_start() {
+  Serial.println("[ble] pairing mode for 60 s");
+  set_pairing(true);
+  apply_advertising();
+  // The computer in use is kept on hold rather than disconnected (see above)
+}
+
+void bt_pair_cancel() {
+  if (!s_pairing) return;
+  Serial.println("[ble] pairing mode off");
+  set_pairing(false);
+  disconnect_others(s_sel);  // a computer on hold that isn't the selected one
+  apply_advertising();
+}
+
+int bt_pair_seconds_left() {
+  if (!s_pairing) return 0;
+  int32_t left = (int32_t)(s_pair_until - millis());
+  return left <= 0 ? 0 : (left + 999) / 1000;
+}
+
+uint32_t bt_version() { return s_version; }
 
 static void send_mouse(int dx, int dy, int wheel, int pan) {
   if (!connected) return;

@@ -32,9 +32,6 @@ repository's source alongside the binary covers that.
 
 ## Other
 
-- The sunrise/sunset calculation in `src/daynight.cpp` follows the published
-  [sunrise equation](https://en.wikipedia.org/wiki/Sunrise_equation) (a formula, written
-  from scratch here).
 - Board dimensions in `case/case.py` come from Waveshare's published dimension drawing
   for the ESP32-S3-Touch-LCD-1.69, plus our own measurements.
 

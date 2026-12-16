@@ -8,6 +8,8 @@
 #include "leaf_art.h"
 #include "ble_hid.h"
 #include "air_mouse.h"
+#include "display.h"
+#include "ui_bluetooth.h"
 #include <Arduino.h>
 
 static const int PAGE_COUNT = 4;
@@ -101,6 +103,8 @@ static int current_page() {
   return idx < 0 ? 0 : (idx >= PAGE_COUNT ? PAGE_COUNT - 1 : idx);
 }
 
+int ui_current_page() { return current_page(); }
+
 static void refresh_dots(int idx) {
   for (int i = 0; i < PAGE_COUNT; i++) {
     lv_obj_set_style_bg_opa(page_dots[i], i == idx ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -193,36 +197,51 @@ static void request_wrap(int page, int dir) {
   lv_timer_create(wrap_wait_cb, 15, nullptr);
 }
 
-// Swiping outward on the first or last page wraps around to the other end.
-// At the edge LVGL only "bounces" the page, so we measure the finger's travel ourselves.
-// The tile only gets these events when the touch starts on the page background, so
-// swipes on the pad, buttons and macro tiles never wrap.
-static const int WRAP_MIN_PX = 50;
-static lv_point_t press_at;
-static int press_page = -1;
+// ---- Page swiping ----
+// On its own LVGL only turns the page once the finger has dragged past the middle (or
+// flicked hard). Here a quarter-screen drag, or a quick flick of an eighth, is enough,
+// wherever the swipe starts (macro tiles and buttons too). Swiping outward on the first
+// or last page wraps around. Controls that keep their own swipes (the D-pad pad, the
+// click doors: they clear LV_OBJ_FLAG_SCROLL_CHAIN) never move the pages.
+static const int SWIPE_MIN_PX = 60;
+static const int FLICK_MIN_PX = 30;
+static const uint32_t FLICK_MAX_MS = 250;
+static int press_page = 0, turn_to = 0;
 
-static void on_tile_touch(lv_event_t *e) {
-  lv_indev_t *indev = lv_indev_get_act();
-  if (!indev) return;
-  lv_point_t p;
-  lv_indev_get_point(indev, &p);
-  if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-    press_at = p;
-    press_page = current_page();
-    return;
+static void on_touch_down() { press_page = current_page(); }
+
+static bool swipe_reaches_pages(lv_obj_t *pressed, lv_obj_t *scroll) {
+  if (!pressed) return scroll == tileview;  // a scroll took over: was it the pages?
+  for (lv_obj_t *o = pressed; o; o = lv_obj_get_parent(o)) {
+    if (o == tileview) return true;
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR)) return false;
   }
-  // RELEASED or PRESS_LOST
-  if (press_page < 0) return;
-  int dx = p.x - press_at.x, dy = p.y - press_at.y;
-  int from = press_page;
-  press_page = -1;
-  if (abs(dx) < WRAP_MIN_PX || abs(dx) < abs(dy) * 2) return;  // short or mostly vertical
-  if (dx < 0 && from == PAGE_COUNT - 1) {
-    Serial.println("[ui] wrap: last page -> first");
+  return false;  // not on the pages (e.g. the Bluetooth panel)
+}
+
+static bool is_page_swipe(const TouchSwipe &s, lv_obj_t *pressed, lv_obj_t *scroll) {
+  if (!tileview || wrap_img || pending_wrap_page >= 0) return false;
+  int adx = abs(s.dx);
+  if (adx >= 20) Serial.printf("[ui] lift: %d,%d px in %u ms (%s%s)\n", s.dx, s.dy, (unsigned)s.ms,
+                               pressed ? "on a control" : "scrolled", scroll == tileview ? ", pages moving" : "");
+  if (adx * 2 < abs(s.dy) * 3) return false;  // mostly up/down
+  bool far = adx >= SWIPE_MIN_PX;
+  bool flick = adx >= FLICK_MIN_PX && s.ms <= FLICK_MAX_MS;
+  if (!far && !flick) return false;  // too small: LVGL settles back on the page
+  if (!swipe_reaches_pages(pressed, scroll)) return false;
+  turn_to = press_page + (s.dx < 0 ? 1 : -1);
+  Serial.printf("[ui] swipe %d px in %u ms: page %d -> %d\n", s.dx, (unsigned)s.ms, press_page, turn_to);
+  return true;
+}
+
+static void turn_page() {
+  int to = turn_to;
+  if (to >= PAGE_COUNT) {
     request_wrap(0, -1);
-  } else if (dx > 0 && from == 0) {
-    Serial.println("[ui] wrap: first page -> last");
+  } else if (to < 0) {
     request_wrap(PAGE_COUNT - 1, 1);
+  } else {
+    lv_obj_scroll_to_x(tileview, to * LV_HOR_RES, LV_ANIM_ON);  // replaces LVGL's own snap
   }
 }
 
@@ -293,11 +312,7 @@ void ui_build() {
     lv_obj_set_scrollbar_mode(p, LV_SCROLLBAR_MODE_OFF);
     add_corner_sprigs(p);
   }  // leaves first, so they sit behind
-  for (lv_obj_t *p : pages) {
-    lv_obj_add_event_cb(p, on_tile_touch, LV_EVENT_PRESSED, nullptr);
-    lv_obj_add_event_cb(p, on_tile_touch, LV_EVENT_RELEASED, nullptr);
-    lv_obj_add_event_cb(p, on_tile_touch, LV_EVENT_PRESS_LOST, nullptr);
-  }
+  display_set_swipe_hooks(on_touch_down, is_page_swipe, turn_page);
 
   lv_obj_set_tile(tv, p0, LV_ANIM_OFF);  // start on the Mouse page, with it recorded as active
   page_mouse_build(p0);
@@ -336,6 +351,7 @@ bool ui_set_palette(const UiPalette *pal) {
   // Not in the middle of a wrap-around slide (its picture and timers point into the pages)
   if (wrap_img || pending_wrap_page >= 0) return false;
   int page = current_page();
+  bt_panel_close();
   ui_pal = pal;
   lv_obj_del(tileview);
   lv_obj_del(dots);
@@ -381,6 +397,7 @@ void ui_set_air(bool on, bool calibrated) {
 void ui_poll() {
   page_macros_poll();
   page_workshop_poll();
+  bt_panel_poll();
 }
 
 void ui_refresh_speed() { lv_label_set_text_fmt(lbl_speed, "Speed %d", air_get_config().speed); }

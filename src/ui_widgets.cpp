@@ -75,7 +75,7 @@ void make_gold_rule(lv_obj_t *parent, lv_coord_t width, lv_coord_t y) {
   lv_obj_align(rule, LV_ALIGN_TOP_MID, 0, y);
 }
 
-lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y) {
+lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y, bool with_lamp) {
   lv_obj_t *row = lv_obj_create(parent);
   lv_obj_remove_style_all(row);
   lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -86,10 +86,12 @@ lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y) {
   lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
 
   // Connection lamp: a little leaf brooch, green when connected, amber when waiting
-  lv_obj_t *lamp = lv_img_create(row);
-  lv_img_set_src(lamp, brooch_small_src(lamps_connected));
-  lv_obj_clear_flag(lamp, LV_OBJ_FLAG_CLICKABLE);
-  if (lamp_count < MAX_LAMPS) lamps[lamp_count++] = lamp;
+  if (with_lamp) {
+    lv_obj_t *lamp = lv_img_create(row);
+    lv_img_set_src(lamp, brooch_small_src(lamps_connected));
+    lv_obj_clear_flag(lamp, LV_OBJ_FLAG_CLICKABLE);
+    if (lamp_count < MAX_LAMPS) lamps[lamp_count++] = lamp;
+  }
 
   lv_obj_t *t = make_label(row, COLOR_TITLE);
   lv_label_set_text(t, text);

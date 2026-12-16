@@ -362,6 +362,7 @@ static String first_step(int index) {
 
 void macro_hold_press(int index) {
   String st = first_step(index);
+  Serial.printf("[macros] hold %s\n", st.c_str());
   int colon = st.indexOf(':');
   if (colon < 0) return;
   String type = st.substring(0, colon), arg = st.substring(colon + 1);
@@ -377,6 +378,7 @@ void macro_hold_press(int index) {
 }
 
 void macro_hold_release(int index) {
+  Serial.println("[macros] let go");
   key_release_all();
   media_release();
 }

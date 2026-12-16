@@ -13,8 +13,9 @@ lv_obj_t *make_oak_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, const ch
 
 void make_gold_rule(lv_obj_t *parent, lv_coord_t width, lv_coord_t y);
 
-// Page title with a connection lamp to its left.
-lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y);
+// Page title with a connection lamp to its left (lamp = false: no lamp, for panels that
+// get deleted, since lamps are kept for set_title_lamps()).
+lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y, bool lamp = true);
 
 // Recolors every lamp made by make_page_title.
 void set_title_lamps(bool connected);

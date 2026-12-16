@@ -1,4 +1,4 @@
-// The phone page served by the board (macro editor, day/night location, first-time Wi-Fi setup).
+// The phone page served by the board (macro editor + first-time Wi-Fi setup).
 #pragma once
 #include <pgmspace.h>
 
@@ -53,18 +53,6 @@ code{background:var(--parch);padding:0 4px;border-radius:4px}
   <div id="wifimsg" class="msg"></div>
 </section>
 
-<section id="sun" class="card">
-  <h2 style="margin-top:0">Day and night</h2>
-  <p class="help">The remote shows its light colours from sunrise to sunset and dark ones after dark. Tell it roughly where you are.</p>
-  <div id="suninfo" class="help"></div>
-  <div class="row"><select id="city" class="grow" onchange="pickCity()"></select></div>
-  <div class="row"><input id="coords" class="grow" placeholder="Latitude, longitude  e.g. 41.88, -87.63" oninput="$('city').value='';showZone()"></div>
-  <div id="zonerow" class="row hidden"><select id="zone" class="grow"></select></div>
-  <p class="help">For exact sunset times, long-press your home in a maps app and paste the numbers it shows. Close is fine: 50 miles off moves sunset by only a few minutes.</p>
-  <div class="row"><button class="go" onclick="saveSun()">Save location</button></div>
-  <div id="sunmsg" class="msg"></div>
-</section>
-
 <h2>Macros</h2>
 <div id="list"></div>
 <div class="row"><button onclick="addMacro()">+ Add macro</button></div>
@@ -107,94 +95,6 @@ async function api(path,opt){
   if(!r.ok)throw new Error(j.error||t||('error '+r.status));
   return j;
 }
-// ---- Day and night ----
-// [city, IANA zone (to suggest from the phone's setting), POSIX TZ rule, latitude, longitude]
-const ZONES={
- 'EST5EDT,M3.2.0,M11.1.0':'US & Canada Eastern','CST6CDT,M3.2.0,M11.1.0':'US & Canada Central',
- 'MST7MDT,M3.2.0,M11.1.0':'US & Canada Mountain','MST7':'Arizona','PST8PDT,M3.2.0,M11.1.0':'US & Canada Pacific',
- 'AKST9AKDT,M3.2.0,M11.1.0':'Alaska','HST10':'Hawaii','AST4ADT,M3.2.0,M11.1.0':'Canada Atlantic',
- 'NST3:30NDT,M3.2.0,M11.1.0':'Newfoundland','CST6':'Mexico (central)','<-03>3':'Brazil (Sao Paulo), Argentina',
- 'GMT0BST,M3.5.0/1,M10.5.0':'UK','GMT0IST,M3.5.0/1,M10.5.0':'Ireland','WET0WEST,M3.5.0/1,M10.5.0':'Portugal',
- 'CET-1CEST,M3.5.0,M10.5.0/3':'Central Europe','EET-2EEST,M3.5.0/3,M10.5.0/4':'Eastern Europe',
- 'SAST-2':'South Africa','IST-5:30':'India','CST-8':'China','JST-9':'Japan','KST-9':'Korea',
- 'AWST-8':'Australia Western','ACST-9:30ACDT,M10.1.0,M4.1.0/3':'Australia Central (Adelaide)',
- 'AEST-10':'Australia Eastern (Queensland)','AEST-10AEDT,M10.1.0,M4.1.0/3':'Australia Eastern (NSW, Victoria)',
- 'NZST-12NZDT,M9.5.0,M4.1.0/3':'New Zealand'};
-const CITIES=[
- ['Middle of US Eastern (default)','','EST5EDT,M3.2.0,M11.1.0',37.0,-83.5],
- ['New York','America/New_York','EST5EDT,M3.2.0,M11.1.0',40.71,-74.01],
- ['Atlanta','','EST5EDT,M3.2.0,M11.1.0',33.75,-84.39],['Miami','','EST5EDT,M3.2.0,M11.1.0',25.76,-80.19],
- ['Detroit','America/Detroit','EST5EDT,M3.2.0,M11.1.0',42.33,-83.05],['Toronto','America/Toronto','EST5EDT,M3.2.0,M11.1.0',43.65,-79.38],
- ['Chicago','America/Chicago','CST6CDT,M3.2.0,M11.1.0',41.88,-87.63],['Dallas','','CST6CDT,M3.2.0,M11.1.0',32.78,-96.8],
- ['Minneapolis','','CST6CDT,M3.2.0,M11.1.0',44.98,-93.27],['Winnipeg','America/Winnipeg','CST6CDT,M3.2.0,M11.1.0',49.9,-97.14],
- ['Denver','America/Denver','MST7MDT,M3.2.0,M11.1.0',39.74,-104.99],['Salt Lake City','','MST7MDT,M3.2.0,M11.1.0',40.76,-111.89],
- ['Calgary','America/Edmonton','MST7MDT,M3.2.0,M11.1.0',51.05,-114.07],['Phoenix','America/Phoenix','MST7',33.45,-112.07],
- ['Los Angeles','America/Los_Angeles','PST8PDT,M3.2.0,M11.1.0',34.05,-118.24],['Seattle','','PST8PDT,M3.2.0,M11.1.0',47.61,-122.33],
- ['Vancouver','America/Vancouver','PST8PDT,M3.2.0,M11.1.0',49.28,-123.12],['Anchorage','America/Anchorage','AKST9AKDT,M3.2.0,M11.1.0',61.22,-149.9],
- ['Honolulu','Pacific/Honolulu','HST10',21.31,-157.86],['Halifax','America/Halifax','AST4ADT,M3.2.0,M11.1.0',44.65,-63.57],
- ['St. John\'s','America/St_Johns','NST3:30NDT,M3.2.0,M11.1.0',47.56,-52.71],['Mexico City','America/Mexico_City','CST6',19.43,-99.13],
- ['Sao Paulo','America/Sao_Paulo','<-03>3',-23.55,-46.63],['Buenos Aires','America/Argentina/Buenos_Aires','<-03>3',-34.6,-58.38],
- ['London','Europe/London','GMT0BST,M3.5.0/1,M10.5.0',51.51,-0.13],['Dublin','Europe/Dublin','GMT0IST,M3.5.0/1,M10.5.0',53.35,-6.26],
- ['Lisbon','Europe/Lisbon','WET0WEST,M3.5.0/1,M10.5.0',38.72,-9.14],['Madrid','Europe/Madrid','CET-1CEST,M3.5.0,M10.5.0/3',40.42,-3.7],
- ['Paris','Europe/Paris','CET-1CEST,M3.5.0,M10.5.0/3',48.86,2.35],['Amsterdam','Europe/Amsterdam','CET-1CEST,M3.5.0,M10.5.0/3',52.37,4.9],
- ['Berlin','Europe/Berlin','CET-1CEST,M3.5.0,M10.5.0/3',52.52,13.4],['Rome','Europe/Rome','CET-1CEST,M3.5.0,M10.5.0/3',41.9,12.5],
- ['Stockholm','Europe/Stockholm','CET-1CEST,M3.5.0,M10.5.0/3',59.33,18.07],['Warsaw','Europe/Warsaw','CET-1CEST,M3.5.0,M10.5.0/3',52.23,21.01],
- ['Helsinki','Europe/Helsinki','EET-2EEST,M3.5.0/3,M10.5.0/4',60.17,24.94],['Athens','Europe/Athens','EET-2EEST,M3.5.0/3,M10.5.0/4',37.98,23.73],
- ['Johannesburg','Africa/Johannesburg','SAST-2',-26.2,28.05],['Delhi','Asia/Kolkata','IST-5:30',28.61,77.21],
- ['Shanghai','Asia/Shanghai','CST-8',31.23,121.47],['Seoul','Asia/Seoul','KST-9',37.57,126.98],['Tokyo','Asia/Tokyo','JST-9',35.68,139.69],
- ['Perth','Australia/Perth','AWST-8',-31.95,115.86],['Adelaide','Australia/Adelaide','ACST-9:30ACDT,M10.1.0,M4.1.0/3',-34.93,138.6],
- ['Brisbane','Australia/Brisbane','AEST-10',-27.47,153.03],['Sydney','Australia/Sydney','AEST-10AEDT,M10.1.0,M4.1.0/3',-33.87,151.21],
- ['Melbourne','Australia/Melbourne','AEST-10AEDT,M10.1.0,M4.1.0/3',-37.81,144.96],['Auckland','Pacific/Auckland','NZST-12NZDT,M9.5.0,M4.1.0/3',-36.85,174.76]];
-let sun={};
-const cityPicked=()=>{const v=$('city').value;return v===''?null:CITIES[+v];};
-const hm=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-function sunInfo(){
-  if(!sun.time_known){$('suninfo').innerHTML='<p>The remote doesn\'t know the time yet.</p>';return;}
-  $('suninfo').innerHTML=`<p>Today: sunrise <b>${hm(sun.sunrise)}</b>, sunset <b>${hm(sun.sunset)}</b>. Now it's <b>${sun.night?'night':'day'}</b> on the remote (${esc(sun.palette)} colours; it switches when its screen next dims).</p>`;
-}
-function showZone(){
-  const city=$('city').value;
-  $('zonerow').classList.toggle('hidden',city!=='');
-}
-function pickCity(){
-  const c=cityPicked();showZone();if(!c)return;
-  $('coords').value=c[3]+', '+c[4];$('zone').value=c[2];
-}
-function fillSun(){
-  $('city').innerHTML='<option value="">Other: type coordinates below</option>'+CITIES.map((c,i)=>`<option value="${i}">${esc(c[0])}</option>`).join('');
-  $('zone').innerHTML=Object.entries(ZONES).map(([tz,n])=>`<option value="${esc(tz)}">Time zone: ${esc(n)}</option>`).join('');
-  if(!ZONES[sun.tz])$('zone').insertAdjacentHTML('afterbegin',`<option value="${esc(sun.tz)}">Time zone: ${esc(sun.tz)}</option>`);
-  $('coords').value=sun.lat+', '+sun.lon;$('zone').value=sun.tz;
-  let i=CITIES.findIndex(c=>c[0]===sun.name);
-  let hint='';
-  if(!sun.name){  // never set: suggest a city from the phone's time zone
-    const z=Intl.DateTimeFormat().resolvedOptions().timeZone;const k=CITIES.findIndex(c=>c[1]===z);
-    if(k>=0&&k!==0){i=k;hint='Suggested from your phone\'s time zone. Check it and tap Save.';}
-  }
-  if(i<0&&!sun.name)i=0;  // nothing saved yet: the built-in default
-  $('city').value=i>=0?String(i):'';
-  if(i>=0&&hint){pickCity();}
-  showZone();sunInfo();
-  return hint;
-}
-async function loadSun(){
-  try{
-    sun=await api('/api/location');
-    let note='';
-    if(!sun.time_known){sun=await api('/api/time',{method:'POST',body:JSON.stringify({now:Math.floor(Date.now()/1000)})});
-      if(sun.time_known)note='Set the remote\'s clock from your phone. ';}
-    say($('sunmsg'),note+fillSun(),'');
-  }catch(e){if(e.message!=='pin')say($('sunmsg'),e.message,'err');}
-}
-async function saveSun(){
-  const m=$('coords').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
-  if(!m){say($('sunmsg'),'Pick a city, or enter latitude and longitude like 41.88, -87.63','err');return;}
-  const c=cityPicked();
-  const body={lat:parseFloat(m[1]),lon:parseFloat(m[2]),tz:c?c[2]:$('zone').value,name:c?c[0]:'Custom'};
-  try{sun=await api('/api/location',{method:'POST',body:JSON.stringify(body)});fillSun();say($('sunmsg'),'Saved.','ok');}
-  catch(e){if(e.message!=='pin')say($('sunmsg'),'Not saved: '+e.message,'err');}
-}
-
 function unlock(){pin=$('pin').value.trim();sessionStorage.setItem('pin',pin);load();}
 
 async function load(){
@@ -207,7 +107,6 @@ async function load(){
     $('lock').classList.add('hidden');$('app').classList.remove('hidden');
     if(st.mode==='setup'){$('wifi').classList.remove('hidden');scan();}
     render();say($('msg'),'');
-    loadSun();
   }catch(e){if(e.message!=='pin')say($('lockmsg'),e.message,'err');}
 }
 

@@ -5,8 +5,8 @@ without reading the rest of the code:
 
 | File | What it controls |
 |---|---|
-| [`src/ui_theme.cpp`](../src/ui_theme.cpp) | The colour palettes: Shire (day) and Mirkwood (night), or your own |
-| [`src/ui_config.h`](../src/ui_config.h) | Which palette shows when, your location for sunset, Bluetooth name, titles, labels, captions, brightness, sleep timers, animations on/off |
+| [`src/ui_theme.cpp`](../src/ui_theme.cpp) | The colour palettes: Shire (light) and Mirkwood (dark), or your own |
+| [`src/ui_config.h`](../src/ui_config.h) | Which palettes the Theme button switches between, Bluetooth name, titles, labels, captions, brightness, sleep timers, animations on/off |
 | [`src/ui_theme.h`](../src/ui_theme.h) | The hobbit-door scene colours (`DOOR_*`) and the list of palette fields |
 
 After any change, rebuild and flash (board plugged in over USB-C):
@@ -19,29 +19,16 @@ If the upload says the port is busy, close any serial monitor first.
 
 ---
 
-## 1. Colours, day and night
+## 1. Colours: light and dark
 
-### Day and night
-The screen shows the **Shire** palette from sunrise to sunset and **Mirkwood** after dark.
-
-**Your location** is easiest to set from your phone: the **Day and night** card on the
-Workshop web page (see [BUILD.md, section 9](BUILD.md#9-using-it)). The remote remembers it.
+### Light and dark
+The **Theme** button on the Workshop page switches between the light **Shire** palette and
+the dark **Mirkwood** one. The remote remembers your choice.
 
 In `src/ui_config.h`:
 
-- `LATITUDE` / `LONGITUDE` / `TIME_ZONE`: the location used until one is saved from the
-  web page (decimal degrees, west is negative).
-- `DAY_PALETTE` / `NIGHT_PALETTE`: which palette to use for each.
-- `AUTO_DAY_NIGHT 0`: always use the day palette.
-
-**How the remote knows the time.** The board has a clock chip. When it doesn't know the
-time (first start, or the battery ran flat), the remote joins your **saved home Wi-Fi**
-for a few seconds after switching on, fetches the time, and turns Wi-Fi off again. Save
-your Wi-Fi once from the Workshop page (section 3). With no saved Wi-Fi it stays on the
-day palette.
-
-The switch at sunrise or sunset waits until the screen has dimmed or gone off, so the
-screen never changes while you're using it.
+- `LIGHT_PALETTE` / `DARK_PALETTE`: the two palettes the button switches between.
+- `START_DARK`: which one a brand-new remote starts with (0 = light, 1 = dark).
 
 ### Change a palette
 Open `src/ui_theme.cpp`. Each line is one colour, named for **what it does**, as
@@ -69,11 +56,10 @@ Keep the lines in order: the `/* name */` comment says which colour each one is.
 1. Copy the whole `PALETTE_MIRKWOOD` block in `src/ui_theme.cpp` and rename it,
    e.g. `PALETTE_RIVENDELL` (and its `"Mirkwood"` name string).
 2. In `src/ui_theme.h`, add `extern const UiPalette PALETTE_RIVENDELL;` next to the others.
-3. In `src/ui_config.h`, set it as `DAY_PALETTE` or `NIGHT_PALETTE`.
+3. In `src/ui_config.h`, set it as `LIGHT_PALETTE` or `DARK_PALETTE`.
 
-### Try palettes without waiting for sunset
-Over USB serial (115200 baud): `theme day`, `theme night`, `theme auto`. `clock` prints
-the time, today's sunrise and sunset, and the palette in use.
+### Switch palettes over USB
+Over USB serial (115200 baud): `theme light` or `theme dark` (the same as the button).
 
 **Tips**
 - Keep text and its background far apart in brightness, or it is hard to read on a small screen.

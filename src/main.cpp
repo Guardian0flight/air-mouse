@@ -14,7 +14,8 @@
 #include "hobbit_door.h"
 #include "ui.h"
 #include "ui_config.h"
-#include "daynight.h"
+#include "theme.h"
+#include "ui_bluetooth.h"
 
 // Firmware version: release builds set it from the Git tag (-DFW_VERSION=\"v1.0.0\").
 #ifndef FW_VERSION
@@ -91,13 +92,30 @@ static void poll_serial() {
       ui_screenshot();
     } else if (line.startsWith("page ")) {
       ui_show_page(line.substring(5).toInt());
+    } else if (line == "where") {
+      Serial.printf("[ui] page %d%s\n", ui_current_page(), bt_panel_is_open() ? ", Bluetooth panel open" : "");
     } else if (line == "version") {
       Serial.printf("[main] %s firmware %s\n", DEVICE_NAME, FW_VERSION);
-    } else if (line == "clock") {
-      clock_print_status();
-    } else if (line.startsWith("theme ")) {  // theme day | night | auto
-      String m = line.substring(6);
-      daynight_force(m == "day" ? 1 : m == "night" ? 2 : 0);
+    } else if (line == "theme light" || line == "theme dark") {
+      theme_set_dark(line == "theme dark");
+    } else if (line.startsWith("tap ") || line.startsWith("hold ") || line.startsWith("swipe ")) {
+      // Pretend finger: "tap x y", "hold x y ms", "swipe x0 y0 x1 y1 ms"
+      int a[5] = {0, 0, 0, 0, 0};
+      int n = sscanf(line.c_str() + line.indexOf(' ') + 1, "%d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4]);
+      if (line[0] == 't' && n >= 2) display_fake_touch(a[0], a[1], a[0], a[1], 60);
+      else if (line[0] == 'h' && n >= 3) display_fake_touch(a[0], a[1], a[0], a[1], a[2]);
+      else if (line[0] == 's' && n >= 5) display_fake_touch(a[0], a[1], a[2], a[3], a[4]);
+    } else if (line == "bt renumber") {
+      bt_renumber();
+      bt_print();
+    } else if (line == "bt") {
+      BtComputer pcs[8];
+      int n = bt_list(pcs, 8);
+      Serial.printf("[bt] %d paired, selected %d, in use %d, pairing %d s\n", n, bt_selected(), bt_active(), bt_pair_seconds_left());
+      for (int i = 0; i < n; i++)
+        Serial.printf("[bt]   Computer %d%s%s%s\n", pcs[i].number, pcs[i].selected ? " selected" : "",
+                      pcs[i].active ? " in-use" : "", pcs[i].connected && !pcs[i].active ? " connected(on hold)" : "");
+      bt_print();
     } else if (line == "intro") {
       door_intro_play();
     } else if (line == "outro") {
@@ -117,7 +135,7 @@ static void poll_serial() {
       Serial.printf("[cfg] speed=%d right_is_y=%d invert_x=%d invert_y=%d\n", cfg.speed,
                     cfg.right_is_y, cfg.invert_x, cfg.invert_y);
     } else {
-      Serial.println("commands: speed <1-9> | swap | invx | invy | air | cfg | btn | macros | run <n> | macros reset | wifi on|off | page <0-3> | shot");
+      Serial.println("commands: speed <1-9> | swap | invx | invy | air | cfg | btn | macros | run <n> | macros reset | wifi on|off | page <0-3> | shot | theme light|dark | bt | tap x y | hold x y ms | swipe x0 y0 x1 y1 ms");
     }
     line = "";
   }
@@ -146,7 +164,7 @@ void setup() {
   if (imu_ok) air_begin();
   macros_begin();
   web_begin();
-  daynight_begin();  // picks the day or night palette before the screen is built
+  theme_begin();  // picks the light or dark palette before the screen is built
   ui_build();
   buttons_begin();
   door_intro_play();
@@ -162,7 +180,8 @@ void loop() {
   buttons_poll();
   poll_serial();
   web_loop();
-  daynight_loop();
+  theme_loop();
+  ble_hid_loop();
   power_loop();
   display_loop();
   delay(5);

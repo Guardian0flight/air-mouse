@@ -25,28 +25,31 @@ PlatformIO lives in its own venv (no global `pio`):
 
 `speed N`, `swap`, `invx`, `invy`, `air`, `cfg`, `btn`, `macros`, `macros reset`, `run N`, `wifi on|off`, plus test hooks:
 - `shot` dumps the LVGL screen as hex RGB565 between `SHOT w h` / `ENDSHOT` lines (convert to PNG with PIL, little-endian 565). Use it to check UI changes visually before asking the user.
-- `clock` prints time/sunrise/sunset/palette; `theme day|night|auto` forces a palette; `page N` jumps to a page; `wrapl` / `wrapr` trigger wrap-around paging.
+- `theme light|dark` (same as the Workshop button); `page N` jumps to a page, `where` prints the page; `wrapl` / `wrapr` trigger wrap-around paging.
+- `tap x y`, `hold x y ms`, `swipe x0 y0 x1 y1 ms` drive a pretend finger through the real touch path (test gestures without hands). The screen sleeps after 90 s, and then the first touch only wakes it.
+- `bt` lists paired computers, addresses, connections and the accept list; `bt renumber` numbers them 1, 2, ... afresh.
 - `intro`, `outro` play the hobbit-door animations; `doorf i|o <ms>` shows one frame (so `shot` can capture it), `doorclear` removes it.
 
 Log lines are tagged `[ble] [air] [btn] [pwr] [ui] [door] [status] ...`; `[status]` prints every 5 s.
 
 ## Architecture
 
-`setup()` order matters: SYS_EN held HIGH first (keeps battery power on), I2C mutex created before any I2C user, then display -> power -> IMU -> BLE -> air -> macros -> web -> `daynight_begin` (sets the palette) -> `ui_build` -> buttons -> `door_intro_play()` (blocking). `loop()` polls status/buttons/serial/web/power and calls `display_loop()` (LVGL `lv_timer_handler`).
+`setup()` order matters: SYS_EN held HIGH first (keeps battery power on), I2C mutex created before any I2C user, then display -> power -> IMU -> BLE -> air -> macros -> web -> `theme_begin` (sets the palette) -> `ui_build` -> buttons -> `door_intro_play()` (blocking). `loop()` polls status/buttons/serial/web/theme/BLE/power and calls `display_loop()` (LVGL `lv_timer_handler`).
 
 Concurrency:
 - `air_mouse.cpp` runs a 200 Hz task on core 1 (gyro -> mouse deltas); `macros.cpp` runs a queue-driven runner task. Both send HID reports from outside the LVGL loop.
+- A `touch` task (core 0) reads the CST816 every 10 ms; LVGL's read callback takes its latest point. A page slide redraws the whole screen at ~85 ms a frame, so reading touch only between frames missed flicks.
 - Touch and IMU share I2C: always take `I2CLock` (`src/i2c_bus.h`). HID report sends are serialized by a mutex in `ble_hid.cpp`.
 - LVGL itself is only touched from `loop()`; the door animations block `loop()` and draw straight to the panel with `display_push()` (bypassing LVGL) for speed.
 
 Modules:
-- `ble_hid` - composite HID: keyboard (report 1), mouse with wheel/pan (2), consumer/media (3). Bonded "just works".
+- `ble_hid` - composite HID: keyboard (report 1), mouse with wheel/pan (2), consumer/media (3). Bonded "just works". Paired computers get stable numbers (Preferences `bt`); only the selected one may connect (controller accept list). Pairing mode (60 s) accepts only unknown computers; a known one that connects meanwhile is kept "on hold" (connected, no reports), because a rejected Linux host reconnects in a tight loop. NimBLE callbacks only record events; `ble_hid_loop()` decides. Note `NimBLEAddress(uint8_t[6])` reverses bytes: build addresses from `ble_addr_t`.
 - `air_mouse` - gyro bias calibration on stillness, gravity-based yaw/pitch, EMA + deadzone + gain curve. Tuning persisted in Preferences namespace `airmouse`; `air_freeze(ms)` suppresses motion right after clicks.
 - `buttons` - external choc switches to GND (LEFT GPIO2, RIGHT GPIO17, AIR GPIO18) + BOOT; pins in `board_pins.h` (from the Waveshare schematic).
 - `macros` - JSON in LittleFS `/macros.json` (steps like `key:ctrl+alt+t`, `media:vol_up`, `text:...`, `delay:300`). Single key/media steps are "holdable" (press on touch-down, release on touch-up). UI rebuilds the grid when `macros_version()` changes.
 - `web_config` + `web_page.h` - Wi-Fi off by default. Joins home Wi-Fi or opens AP `Shire-AirMouse-Setup` with a captive portal (DNS catch-all + manual DHCP DNS offer, because core 2.0.17 doesn't offer DNS). mDNS `airmouse.local`; API calls need the on-screen PIN in `X-Pin`. Idle-off after 15 min.
 - `power` - screen dim/off timers, wake on touch (`display.cpp` swallows the waking touch), battery curve, PWR button (resting level is learned at boot; hold 2 s + release = `switch_off()`, which plays `door_outro_play()`, drops SYS_EN, and falls back to deep sleep on USB).
-- UI: `ui.cpp` owns a 4-page LVGL tileview (Mouse, D-pad, Macros, Workshop) with wrap-around paging done by hand (press-to-release travel on the page background + snapshot slide). Pages live in `ui_*.cpp`; shared widgets in `ui_widgets.cpp`; leaf-brooch art is drawn at boot onto canvases in `leaf_art.cpp`.
+- UI: `ui.cpp` owns a 4-page LVGL tileview (Mouse, D-pad, Macros, Workshop). Page turns are decided by hand at lift-off (`is_page_swipe`, via `display_set_swipe_hooks`): a quarter-screen drag or a quick flick turns the page wherever the swipe starts, unless it began on a control that clears `LV_OBJ_FLAG_SCROLL_CHAIN`; at the ends it wraps (snapshot slide). When the page couldn't scroll, the touched control gets PRESS_LOST instead of a click. Macro tiles delay holdable keys by 120 ms and cancel them if the finger moves, since LVGL stops sending events to a pressed object once a scroll takes over. `ui_bluetooth.cpp` is the full-screen Bluetooth panel. Pages live in `ui_*.cpp`; shared widgets in `ui_widgets.cpp`; leaf-brooch art is drawn at boot onto canvases in `leaf_art.cpp`.
 
 LVGL pitfalls hit here:
 - `lv_tileview_get_tile_act()` is NULL until the first page change; derive the page from `lv_obj_get_scroll_x()`.
@@ -56,7 +59,7 @@ LVGL pitfalls hit here:
 
 ## UI style
 
-Colors only via the role macros in `src/ui_theme.h` (`COLOR_BUTTON`, `COLOR_TEXT`, ..., which read the active `UiPalette`; `DOOR_*` constants for the door scene), never `lv_color_hex` literals in UI code. Palettes live in `src/ui_theme.cpp` (Shire by day, Mirkwood by night). `daynight.cpp` picks one from sunrise/sunset (PCF85063 RTC, else a brief NTP fetch over saved home Wi-Fi via `web_time_sync()`) (location/TZ: `ui_config.h` defaults, overridden by Preferences `daynight` set via `/api/location`; the page can also set the clock via `/api/time`) and calls `ui_set_palette()`, which deletes and rebuilds the tileview and dots: anything a page keeps across builds (timers, widget lists, cached state) must be reset in its build function. Leaf art redraws itself when `ui_pal` changes. User-facing names, labels, captions and screen timings come from `src/ui_config.h`; `docs/CUSTOMIZING.md` is the user guide to both files, so keep it in step. Leaf greens, bark brown, silver "mithril" accents, round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
+Colors only via the role macros in `src/ui_theme.h` (`COLOR_BUTTON`, `COLOR_TEXT`, ..., which read the active `UiPalette`; `DOOR_*` constants for the door scene), never `lv_color_hex` literals in UI code. Palettes live in `src/ui_theme.cpp` (Shire light, Mirkwood dark). `theme.cpp` keeps the light/dark choice (Preferences `ui`) and, from `loop()` (never inside an LVGL event, since the rebuild deletes the pressed button), calls `ui_set_palette()`, which deletes and rebuilds the tileview and dots: anything a page keeps across builds (timers, widget lists, cached state) must be reset in its build function. Leaf art redraws itself when `ui_pal` changes. User-facing names, labels, captions and screen timings come from `src/ui_config.h`; `docs/CUSTOMIZING.md` is the user guide to both files, so keep it in step. Leaf greens, bark brown, silver "mithril" accents, round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
 
 ## Case (`case/`)
 

@@ -23,8 +23,4 @@ String web_home_ssid(); // saved home network ("" if none)
 String web_note();      // last problem, e.g. "Couldn't join MyWifi"
 
 void web_forget_wifi();
-uint32_t web_version();
-
-// Joins home Wi-Fi briefly in the background to get the time from the internet, then
-// turns Wi-Fi off again (unless the Workshop page turned it on meanwhile).
-void web_time_sync();  // bumped whenever anything above changes
+uint32_t web_version();  // bumped whenever anything above changes

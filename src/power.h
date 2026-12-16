@@ -10,8 +10,6 @@ void power_activity();
 
 // True while the backlight is off. The first touch then only wakes the screen.
 bool power_screen_off();
-// True while the screen is dimmed or off (nobody is looking closely).
-bool power_screen_resting();
 void power_wake();
 void power_screen_sleep();
 

@@ -20,6 +20,7 @@ bool ui_set_palette(const UiPalette *pal);
 
 // Jump to a page (0 = Mouse). Used by the "page" serial command.
 void ui_show_page(int index);
+int ui_current_page();
 
 // Sends the current screen over USB serial as hex RGB565 ("shot" command).
 void ui_screenshot();

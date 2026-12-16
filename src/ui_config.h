@@ -5,27 +5,12 @@
 // =============================================================================
 #pragma once
 
-// ---- Day and night colours --------------------------------------------------
-// The screen uses DAY_PALETTE between sunrise and sunset and NIGHT_PALETTE after dark.
-// Palettes are defined in ui_theme.cpp. To always use one, set AUTO_DAY_NIGHT to 0
-// (then DAY_PALETTE is used), or set both to the same palette.
-#define AUTO_DAY_NIGHT     1
-#define DAY_PALETTE        PALETTE_SHIRE
-#define NIGHT_PALETTE      PALETTE_MIRKWOOD
-// Where you are, roughly (decimal degrees; north and east are positive). Only used to
-// work out sunrise and sunset; 50 miles off moves them by only a few minutes.
-// These and TIME_ZONE are only the defaults: once a location is saved from the
-// Workshop web page ("Day and night"), the remote uses that instead.
-#define LATITUDE           37.0
-#define LONGITUDE          -83.5               // middle of the US Eastern time zone
-// Your time zone as a POSIX TZ rule (only for the times shown in the serial log).
-// US: Eastern "EST5EDT,M3.2.0,M11.1.0", Central "CST6CDT,M3.2.0,M11.1.0",
-//     Mountain "MST7MDT,M3.2.0,M11.1.0", Arizona "MST7", Pacific "PST8PDT,M3.2.0,M11.1.0"
-// UK "GMT0BST,M3.5.0/1,M10.5.0", Central Europe "CET-1CEST,M3.5.0,M10.5.0/3"
-#define TIME_ZONE          "EST5EDT,M3.2.0,M11.1.0"
-// The time comes from the board's clock chip, or, if that lost it, from the internet:
-// the remote joins your saved home Wi-Fi (set up on the Workshop page) for a few
-// seconds after switching on. Without saved Wi-Fi it stays on DAY_PALETTE.
+// ---- Light and dark colours -------------------------------------------------
+// The Theme button on the Workshop page switches between these, and the remote
+// remembers the choice. Palettes are defined in ui_theme.cpp.
+#define LIGHT_PALETTE      PALETTE_SHIRE
+#define DARK_PALETTE       PALETTE_MIRKWOOD
+#define START_DARK         0                    // first start-up: 0 = light, 1 = dark
 
 // ---- Names ------------------------------------------------------------------
 // The name your computer shows when it finds the remote over Bluetooth.
@@ -53,6 +38,13 @@
 #define TEXT_CONNECTED     "Connected"
 #define TEXT_WAITING       "Waiting to pair"
 #define TEXT_NO_MACROS     "No macros yet"
+#define LABEL_THEME_LIGHT  "Theme: Light"       // Workshop page: the theme button
+#define LABEL_THEME_DARK   "Theme: Dark"
+#define LABEL_BLUETOOTH    "Bluetooth"          // Workshop page: opens the Bluetooth panel
+#define TITLE_BLUETOOTH    "Bluetooth"          // the Bluetooth panel
+#define LABEL_COMPUTER     "Computer"           // paired computers: "Computer 1", "Computer 2"...
+#define LABEL_PAIR_NEW     "Pair new"
+#define LABEL_DONE         "Done"
 
 // ---- Screen brightness and sleep --------------------------------------------
 #define SCREEN_BRIGHTNESS  200                  // 0-255 normal brightness

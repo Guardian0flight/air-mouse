@@ -78,17 +78,125 @@ static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *colo
   lv_disp_flush_ready(drv);
 }
 
+// ---- Touch reading, page swipe tracking and the pretend finger ----
+// While a page slides, each frame takes ~85 ms to draw and send, and LVGL only reads the
+// touch between frames: a quick flick would be seen once or not at all. So a task reads
+// the touch chip every 10 ms on its own and keeps the true path of the finger; LVGL's
+// read callback takes the latest point from it, and swipes are judged on the full path.
+static const uint32_t TOUCH_PERIOD_MS = 10;
+static lv_indev_t *s_indev;
+static void (*s_on_press)();
+static bool (*s_is_page_swipe)(const TouchSwipe &, lv_obj_t *, lv_obj_t *);
+static void (*s_turn_page)();
+static bool s_turn_pending;
+
+void display_set_swipe_hooks(void (*on_press)(),
+                             bool (*is_page_swipe)(const TouchSwipe &, lv_obj_t *, lv_obj_t *),
+                             void (*turn_page)()) {
+  s_on_press = on_press;
+  s_is_page_swipe = is_page_swipe;
+  s_turn_page = turn_page;
+}
+
+static struct {
+  volatile bool on;
+  int x0, y0, x1, y1;
+  uint32_t start, ms;
+} fake;
+
+void display_fake_touch(int x0, int y0, int x1, int y1, uint32_t ms) {
+  fake.on = false;
+  fake.x0 = x0, fake.y0 = y0, fake.x1 = x1, fake.y1 = y1;
+  fake.ms = ms < 20 ? 20 : ms;
+  fake.start = millis();
+  fake.on = true;
+}
+
+static bool read_finger(int16_t &x, int16_t &y) {
+  if (fake.on) {
+    uint32_t t = millis() - fake.start;
+    if (t >= fake.ms) {
+      fake.on = false;
+      return false;
+    }
+    x = fake.x0 + (int)((int64_t)(fake.x1 - fake.x0) * t / fake.ms);
+    y = fake.y0 + (int)((int64_t)(fake.y1 - fake.y0) * t / fake.ms);
+    return true;
+  }
+  return s_touch_ok && cst816_read(x, y);
+}
+
+// Written by the touch task, read by LVGL (copies under s_touch_mux)
+static portMUX_TYPE s_touch_mux = portMUX_INITIALIZER_UNLOCKED;
+static struct {
+  bool touched;
+  int16_t x, y;                // latest point
+  uint32_t downs;              // touch-downs so far
+  int16_t down_x, down_y;      // where the latest touch began...
+  uint32_t down_ms, last_ms;   // ...when, and when the finger was last seen
+} s_finger;
+
+static void touch_task(void *) {
+  TickType_t wake = xTaskGetTickCount();
+  for (;;) {
+    int16_t x, y;
+    bool touched = read_finger(x, y);
+    uint32_t now = millis();
+    portENTER_CRITICAL(&s_touch_mux);
+    if (touched) {
+      if (!s_finger.touched) {
+        s_finger.downs++;
+        s_finger.down_x = x;
+        s_finger.down_y = y;
+        s_finger.down_ms = now;
+      }
+      s_finger.x = x;
+      s_finger.y = y;
+      s_finger.last_ms = now;
+    }
+    s_finger.touched = touched;
+    portEXIT_CRITICAL(&s_touch_mux);
+    vTaskDelayUntil(&wake, pdMS_TO_TICKS(TOUCH_PERIOD_MS));
+  }
+}
+
 static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
-  int16_t x, y;
-  static bool waking = false;  // finger that woke the screen: ignore it until lifted
-  bool touched = s_touch_ok && cst816_read(x, y);
+  static bool waking = false;     // finger that woke the screen: ignore it until lifted
+  static uint32_t seen_downs = 0;  // touch-downs LVGL has been told about
+  portENTER_CRITICAL(&s_touch_mux);
+  auto f = s_finger;
+  portEXIT_CRITICAL(&s_touch_mux);
+
+  // A whole tap can fit between two LVGL readings: report it pressed once anyway
+  bool new_press = f.downs != seen_downs;
+  bool touched = f.touched || (new_press && !s_pressed);
+  if (new_press && s_pressed) touched = false;  // lifted and touched again unseen: lift first
+  int16_t x = f.x, y = f.y;
+
   if (touched && (waking || power_screen_off())) {
     if (!waking) power_wake();
     waking = true;
+    seen_downs = f.downs;
     data->state = LV_INDEV_STATE_REL;
     return;
   }
   waking = false;
+  if (touched && !s_pressed) {  // touch-down
+    seen_downs = f.downs;
+    if (s_on_press) s_on_press();
+  } else if (!touched && s_pressed && s_indev && s_is_page_swipe) {  // lift-off; LVGL handles it after we return
+    TouchSwipe sw = {f.x - f.down_x, f.y - f.down_y, f.last_ms - f.down_ms};
+    lv_obj_t *pressed = s_indev->proc.types.pointer.act_obj;
+    if (s_is_page_swipe(sw, pressed, lv_indev_get_scroll_obj(s_indev))) {
+      s_turn_pending = true;
+      if (pressed) {
+        // The page couldn't scroll (end page), so LVGL would call this a click on
+        // whatever the swipe started on. Make it a lost press instead.
+        lv_event_send(pressed, LV_EVENT_PRESS_LOST, s_indev);
+        lv_indev_reset(s_indev, nullptr);
+      }
+    }
+  }
   if (touched) {
     power_activity();
     s_x = x;
@@ -99,6 +207,8 @@ static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     data->state = LV_INDEV_STATE_PR;
   } else {
     s_pressed = false;
+    data->point.x = s_x;
+    data->point.y = s_y;
     data->state = LV_INDEV_STATE_REL;
   }
 }
@@ -119,6 +229,7 @@ bool display_begin() {
 
   s_touch_ok = cst816_begin();
   Serial.printf("[touch] CST816 %s\n", s_touch_ok ? "found" : "NOT found");
+  xTaskCreatePinnedToCore(touch_task, "touch", 3072, nullptr, 4, nullptr, 0);
 
   lv_init();
   size_t buf_px = LCD_WIDTH * BUF_LINES;
@@ -140,11 +251,21 @@ bool display_begin() {
   lv_indev_drv_init(&indev_drv);
   indev_drv.type = LV_INDEV_TYPE_POINTER;
   indev_drv.read_cb = touch_cb;
-  lv_indev_drv_register(&indev_drv);
+  // Read the touch every 10 ms (LVGL's default is 30) so quick flicks are seen. Momentum
+  // fades per reading, so fade it slower to scroll as far as before.
+  indev_drv.scroll_throw = 4;
+  s_indev = lv_indev_drv_register(&indev_drv);
+  lv_timer_set_period(s_indev->driver->read_timer, 10);
   return true;
 }
 
-void display_loop() { lv_timer_handler(); }
+void display_loop() {
+  lv_timer_handler();
+  if (s_turn_pending) {  // LVGL has now handled the lift-off (and started its own snap)
+    s_turn_pending = false;
+    if (s_turn_page) s_turn_page();
+  }
+}
 
 bool touch_ok() { return s_touch_ok; }
 

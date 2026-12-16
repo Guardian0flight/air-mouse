@@ -97,9 +97,6 @@ contains `platformio.ini`). PlatformIO recognises it as a project.
 
 Open `src/ui_config.h` in any text editor. Everything is optional, but set these to suit you:
 
-- **`LATITUDE` / `LONGITUDE`** and **`TIME_ZONE`**: where you live, for the day/night
-  colours. You can skip these: it's easier to set your location later from your phone
-  (section 9).
 - **`DEVICE_NAME`**: the name your computer shows when pairing.
 
 Older boards only: if your board is an early one **without** 8 MB PSRAM, open
@@ -132,8 +129,7 @@ No building needed. Each [release](https://github.com/Guardian0flight/air-mouse/
 has a one-file firmware image, built by GitHub from the source code.
 
 What you get with it: the default settings, so the Bluetooth name is *Shire Air Mouse*.
-Set your location for the day/night colours from your phone afterwards (section 9). For
-other changes, build it yourself (sections 2-5). It's for current boards with 8 MB PSRAM.
+For other changes, build it yourself (sections 2-5). It's for current boards with 8 MB PSRAM.
 
 1. From the [latest release](https://github.com/Guardian0flight/air-mouse/releases/latest),
    download `shire-air-mouse-<version>.bin`.
@@ -145,9 +141,9 @@ other changes, build it yourself (sections 2-5). It's for current boards with 8 
    **Program**. It takes about a minute.
 5. Press the board's **RST** button. The hobbit door opens.
 
-Flashing this way **resets saved settings**: speed, saved Wi-Fi and Bluetooth pairing.
-Remove the old *Shire Air Mouse* from your computer's Bluetooth list and pair again
-(section 6), and set your location again (section 9). Your macros are kept.
+Flashing this way **resets saved settings**: speed, theme, saved Wi-Fi and Bluetooth
+pairings. Remove the old *Shire Air Mouse* from your computer's Bluetooth list and pair
+again (section 6). Your macros are kept.
 
 **From the command line instead** (any system with Python):
 
@@ -181,6 +177,13 @@ trust XX:XX:XX:XX:XX:XX      # so it reconnects by itself
 connect XX:XX:XX:XX:XX:XX
 quit
 ```
+
+**More than one computer.** The remote remembers up to four computers and talks to one
+at a time. To add another, open **Workshop → Bluetooth** on the remote and tap **Pair
+new**: for 60 seconds only a computer it doesn't know yet can connect, so pair it from
+that computer as above. To switch, open **Workshop → Bluetooth** and tap the computer you
+want (they are numbered in the order you paired them). The others can't connect until
+you pick them again. Hold a computer's entry for two seconds to forget it.
 
 It was made for Linux. Windows, macOS and Android should also accept it as a standard
 Bluetooth keyboard and mouse, but they haven't been tested, and some macros (like
@@ -245,7 +248,8 @@ The screen has four pages; swipe left or right to move between them (it wraps ar
 - **D-pad**: swipe on the pad for arrow keys (hold for repeat), tap for Enter. **Back**
   sends Esc and **Menu** opens context menus.
 - **Macros**: one tap for media keys and shortcuts.
-- **Workshop**: Wi-Fi, for editing macros from your phone.
+- **Workshop**: Wi-Fi for editing macros from your phone; **Bluetooth** to pair, switch or
+  forget computers (section 6); **Theme** to switch between light and dark.
 
 **Editing macros from your phone**
 
@@ -258,17 +262,6 @@ The screen has four pages; swipe left or right to move between them (it wraps ar
    Wi-Fi) open **http://airmouse.local** or the address on the screen, and enter the PIN
    shown on the remote.
 5. Wi-Fi turns itself off after 15 minutes unused, to save battery.
-
-**Setting your location for day and night**
-
-On the same web page, the **Day and night** card sets where you are, so the colours change
-at your sunset and sunrise. Pick your nearest city (the page suggests one from your phone's
-time zone), or paste exact coordinates from a maps app, and tap **Save location**. The card
-shows today's sunrise and sunset. If the remote doesn't know the time yet, opening the page
-also sets its clock from your phone.
-
-Saving your home Wi-Fi also lets the remote fetch the time at start-up for the day/night
-colours.
 
 ## 10. Fine-tuning over USB
 
@@ -285,8 +278,8 @@ pio device monitor --dtr 1 --rts 0
 | `speed N` | Air-mouse speed, 1 to 9 (5 is normal) |
 | `swap`, `invx`, `invy` | Swap the axes or reverse a direction, if the pointer moves the wrong way |
 | `btn` | Show the state of each switch (for checking wiring) |
-| `clock` | Show the time, sunrise, sunset and colour theme |
-| `theme day` / `theme night` / `theme auto` | Try the colour themes |
+| `theme light` / `theme dark` | Same as the Theme button |
+| `bt` | List the paired computers and which one is in use |
 | `macros`, `macros reset` | Show the macros, or go back to the default set |
 | `wifi on` / `wifi off` | Same as the Workshop button |
 | `version` | Show the firmware version |
@@ -304,9 +297,9 @@ Settings you change this way are remembered. Every few seconds the monitor also 
 | Linux: *permission denied* on `/dev/ttyACM0` | Add yourself to `dialout` or `uucp` (section 2) and log out and back in. |
 | Pointer drifts | Turn Air off and on again and keep the remote still while it says *Hold still...*. |
 | Pointer moves the wrong way | `swap`, `invx` or `invy` (section 10). |
-| Computer doesn't see the remote | Remove any old **Shire Air Mouse** entry from the computer's Bluetooth list and pair again. |
-| Always in the day colours | The remote doesn't know the time yet: open the Workshop web page once (it sets the clock from your phone), or save your home Wi-Fi so it fetches the time at start-up (section 9). |
-| Colours change at the wrong time | Set your location on the Workshop web page (section 9). |
+| Computer doesn't see the remote | If the remote is already paired with another computer, open **Workshop → Bluetooth → Pair new** first. Remove any old **Shire Air Mouse** entry from the computer's Bluetooth list and pair again. |
+| Remote won't connect to a computer it was paired with | Open **Workshop → Bluetooth** and tap that computer: only the selected one can connect. |
+| A computer that was paired before won't pair again | On the remote, hold its entry in **Workshop → Bluetooth** to forget it, then pair it with **Pair new**. |
 | A switch doesn't work | Type `btn` in the serial monitor while holding it. No change means a wiring problem. |
 
 ## 12. Changing the case design

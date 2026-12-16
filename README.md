@@ -10,9 +10,10 @@ opens when it starts up and closes when it switches off.
   switches and an Air on/off button
 - **D-pad page**: swipe for arrow keys, tap for Enter, plus Back and Menu
 - **Macros page**: one-tap shortcuts and media keys, edited from your phone over Wi-Fi
-- **Workshop page**: Wi-Fi setup, PIN and status
-- **Day and night themes**: Shire colours by day, dark Mirkwood after sunset (time from the
-  board's clock chip, or briefly from home Wi-Fi)
+- **Workshop page**: Wi-Fi setup and PIN, the Bluetooth panel and the theme switch
+- **Light and dark themes**: Shire greens or dark Mirkwood, one tap on the Workshop page
+- **Several computers**: pair up to four and switch between them on the screen; only the
+  one you pick can connect
 - Pairs as a normal Bluetooth keyboard + mouse + media remote, no software needed on the PC
 - 3D-printable wand-style case (`case/`)
 
@@ -20,11 +21,11 @@ opens when it starts up and closes when it switches off.
 
 Screenshots taken from the device itself (240 x 280 screen).
 
-**By day: Shire**
+**Light: Shire**
 
 ![Air Mouse, D-pad and Macros pages in the light Shire theme](docs/images/day.png)
 
-**After sunset: Mirkwood**
+**Dark: Mirkwood**
 
 ![The same pages in the dark Mirkwood theme](docs/images/night.png)
 
@@ -62,7 +63,7 @@ STL files in [`case/out/`](case/out) (start with `fit_test_head.stl`).
 
 ## Make it your own
 
-Colours, day/night switching, names, labels, animations and screen timings are all in a few
+Colours, names, labels, animations and screen timings are all in a few
 commented files.
 See **[docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)**.
 
