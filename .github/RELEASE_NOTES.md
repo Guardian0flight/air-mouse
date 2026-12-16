@@ -17,11 +17,12 @@ Step-by-step instructions and a command-line alternative:
 ### Before you flash
 - **Board**: Waveshare ESP32-S3-Touch-LCD-1.69 with 8 MB PSRAM (current boards). Early
   boards without PSRAM use different power pins: build from source with `BOARD_REV_OLD 1`.
-- **Day/night colours** are set for the middle of the **US Eastern** time zone, so sunset
-  can be off by up to about 30 minutes elsewhere in that zone, and more further away.
-  To set your own location, [build from source](https://github.com/Guardian0flight/air-mouse/blob/main/docs/BUILD.md).
-- Flashing this image **resets saved settings**: air-mouse speed, saved Wi-Fi and Bluetooth
-  pairing. Remove the old "Shire Air Mouse" from your computer's Bluetooth list and pair
+- **Day/night colours**: after flashing, set your location from your phone on the
+  Workshop web page ("Day and night" card,
+  [how-to](https://github.com/Guardian0flight/air-mouse/blob/main/docs/BUILD.md#9-using-it)).
+  Until then the remote uses the middle of the US Eastern time zone.
+- Flashing this image **resets saved settings**: air-mouse speed, saved Wi-Fi, location
+  and Bluetooth pairing. Remove the old "Shire Air Mouse" from your computer's Bluetooth list and pair
   again. Your macros are kept.
 
 ### Licenses

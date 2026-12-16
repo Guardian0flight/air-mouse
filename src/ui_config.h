@@ -14,6 +14,8 @@
 #define NIGHT_PALETTE      PALETTE_MIRKWOOD
 // Where you are, roughly (decimal degrees; north and east are positive). Only used to
 // work out sunrise and sunset; 50 miles off moves them by only a few minutes.
+// These and TIME_ZONE are only the defaults: once a location is saved from the
+// Workshop web page ("Day and night"), the remote uses that instead.
 #define LATITUDE           37.0
 #define LONGITUDE          -83.5               // middle of the US Eastern time zone
 // Your time zone as a POSIX TZ rule (only for the times shown in the serial log).

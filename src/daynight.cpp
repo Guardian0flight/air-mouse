@@ -3,6 +3,7 @@
 #include <Wire.h>
 #include <math.h>
 #include <sys/time.h>
+#include <Preferences.h>
 #include "board_pins.h"
 #include "i2c_bus.h"
 #include "power.h"
@@ -15,6 +16,55 @@ static int s_force = 0;                         // 0 auto, 1 day, 2 night
 static bool s_rtc_ok = false;                   // RTC answered on the bus
 static bool s_rtc_written = false;              // RTC holds the internet time
 static bool s_decided = false;                  // palette has been chosen from the real time
+static DayNightPlace s_place = {LATITUDE, LONGITUDE, TIME_ZONE, ""};
+
+DayNightPlace daynight_place() { return s_place; }
+
+static void load_place() {
+  Preferences p;
+  if (!p.begin("daynight", true)) return;  // nothing saved yet: ui_config.h defaults
+  if (p.isKey("lat")) {
+    s_place.lat = p.getDouble("lat", LATITUDE);
+    s_place.lon = p.getDouble("lon", LONGITUDE);
+    s_place.tz = p.getString("tz", TIME_ZONE);
+    s_place.name = p.getString("name", "");
+  }
+  p.end();
+}
+
+static void apply_tz() {
+  setenv("TZ", s_place.tz.c_str(), 1);
+  tzset();
+}
+
+bool daynight_set_place(const DayNightPlace &np) {
+  if (!(np.lat >= -90 && np.lat <= 90 && np.lon >= -180 && np.lon <= 180)) return false;
+  if (np.tz.length() < 3 || np.tz.length() > 47 || np.name.length() > 40) return false;
+  for (char c : np.tz) {
+    if (!(isalnum((unsigned char)c) || strchr("<>+-,./:", c))) return false;
+  }
+  s_place = np;
+  Preferences p;
+  p.begin("daynight", false);
+  p.putDouble("lat", np.lat);
+  p.putDouble("lon", np.lon);
+  p.putString("tz", np.tz);
+  p.putString("name", np.name);
+  p.end();
+  apply_tz();
+  Serial.printf("[clock] location set: %s (%.2f, %.2f), TZ %s\n", np.name.c_str(), np.lat, np.lon, np.tz.c_str());
+  return true;
+}
+
+void clock_set(time_t utc) {
+  if (utc < VALID_AFTER) return;
+  long off = (long)(utc - time(nullptr));
+  if (clock_valid() && labs(off) < 120) return;  // already right
+  struct timeval tv = {utc, 0};
+  settimeofday(&tv, nullptr);
+  s_rtc_written = false;  // daynight_loop() saves it to the RTC
+  Serial.println("[clock] time set from the phone");
+}
 
 bool clock_valid() { return time(nullptr) > VALID_AFTER; }
 
@@ -73,15 +123,15 @@ static bool rtc_write(time_t now) {
 static void sun_times(time_t now, time_t *rise, time_t *set) {
   const double RAD = M_PI / 180;
   double jd = now / 86400.0 + 2440587.5;
-  double n = round(jd - 2451545.0 + LONGITUDE / 360.0);  // day of the nearest solar noon
-  double js = n - LONGITUDE / 360.0;
+  double n = round(jd - 2451545.0 + s_place.lon / 360.0);  // day of the nearest solar noon
+  double js = n - s_place.lon / 360.0;
   double m = fmod(357.5291 + 0.98560028 * js, 360);
   double c = 1.9148 * sin(m * RAD) + 0.02 * sin(2 * m * RAD) + 0.0003 * sin(3 * m * RAD);
   double lam = fmod(m + c + 180 + 102.9372, 360);
   double transit = 2451545.0 + js + 0.0053 * sin(m * RAD) - 0.0069 * sin(2 * lam * RAD);
   double sin_d = sin(lam * RAD) * sin(23.4397 * RAD);
   double cos_d = cos(asin(sin_d));
-  double cos_w = (sin(-0.833 * RAD) - sin(LATITUDE * RAD) * sin_d) / (cos(LATITUDE * RAD) * cos_d);
+  double cos_w = (sin(-0.833 * RAD) - sin(s_place.lat * RAD) * sin_d) / (cos(s_place.lat * RAD) * cos_d);
   if (cos_w < -1) cos_w = -1;  // midnight sun
   if (cos_w > 1) cos_w = 1;    // polar night
   double w = acos(cos_w) / RAD / 360.0;
@@ -96,6 +146,14 @@ static bool is_night() {
   return now < rise || now >= set;
 }
 
+bool daynight_is_night() { return clock_valid() && is_night(); }
+
+bool daynight_sun_today(time_t *rise, time_t *set) {
+  if (!clock_valid()) return false;
+  sun_times(time(nullptr), rise, set);
+  return true;
+}
+
 static const UiPalette *wanted() {
   if (!AUTO_DAY_NIGHT && !s_force) return &DAY_PALETTE;
   if (!clock_valid() && !s_force) return &DAY_PALETTE;  // time not known yet
@@ -104,8 +162,8 @@ static const UiPalette *wanted() {
 
 // ---------------- Public ----------------
 void daynight_begin() {
-  setenv("TZ", TIME_ZONE, 1);
-  tzset();
+  load_place();
+  apply_tz();
   time_t t;
   if (rtc_read(&t)) {
     struct timeval tv = {t, 0};

@@ -23,11 +23,14 @@ If the upload says the port is busy, close any serial monitor first.
 
 ### Day and night
 The screen shows the **Shire** palette from sunrise to sunset and **Mirkwood** after dark.
-Set this up in `src/ui_config.h`:
 
-- `LATITUDE` / `LONGITUDE`: roughly where you are (decimal degrees, west is negative).
-  Any map app shows them; 50 miles off only moves sunset by a few minutes.
-- `TIME_ZONE`: your zone (common ones are listed next to it).
+**Your location** is easiest to set from your phone: the **Day and night** card on the
+Workshop web page (see [BUILD.md, section 9](BUILD.md#9-using-it)). The remote remembers it.
+
+In `src/ui_config.h`:
+
+- `LATITUDE` / `LONGITUDE` / `TIME_ZONE`: the location used until one is saved from the
+  web page (decimal degrees, west is negative).
 - `DAY_PALETTE` / `NIGHT_PALETTE`: which palette to use for each.
 - `AUTO_DAY_NIGHT 0`: always use the day palette.
 

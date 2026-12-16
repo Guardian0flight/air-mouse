@@ -97,9 +97,9 @@ contains `platformio.ini`). PlatformIO recognises it as a project.
 
 Open `src/ui_config.h` in any text editor. Everything is optional, but set these to suit you:
 
-- **`LATITUDE` / `LONGITUDE`**: roughly where you live, for the day/night colours. Any map
-  app shows them; west and south are negative numbers.
-- **`TIME_ZONE`**: your time zone (common ones are listed right above it).
+- **`LATITUDE` / `LONGITUDE`** and **`TIME_ZONE`**: where you live, for the day/night
+  colours. You can skip these: it's easier to set your location later from your phone
+  (section 9).
 - **`DEVICE_NAME`**: the name your computer shows when pairing.
 
 Older boards only: if your board is an early one **without** 8 MB PSRAM, open
@@ -131,10 +131,9 @@ If the upload fails, see [Troubleshooting](#11-troubleshooting).
 No building needed. Each [release](https://github.com/Guardian0flight/air-mouse/releases)
 has a one-file firmware image, built by GitHub from the source code.
 
-What you get with it: the default settings, so the Bluetooth name is *Shire Air Mouse* and
-the day/night colours follow sunset in the middle of the **US Eastern** time zone. For
-your own location or other changes, build it yourself (sections 2-5). It's for current
-boards with 8 MB PSRAM.
+What you get with it: the default settings, so the Bluetooth name is *Shire Air Mouse*.
+Set your location for the day/night colours from your phone afterwards (section 9). For
+other changes, build it yourself (sections 2-5). It's for current boards with 8 MB PSRAM.
 
 1. From the [latest release](https://github.com/Guardian0flight/air-mouse/releases/latest),
    download `shire-air-mouse-<version>.bin`.
@@ -148,7 +147,7 @@ boards with 8 MB PSRAM.
 
 Flashing this way **resets saved settings**: speed, saved Wi-Fi and Bluetooth pairing.
 Remove the old *Shire Air Mouse* from your computer's Bluetooth list and pair again
-(section 6). Your macros are kept.
+(section 6), and set your location again (section 9). Your macros are kept.
 
 **From the command line instead** (any system with Python):
 
@@ -260,6 +259,14 @@ The screen has four pages; swipe left or right to move between them (it wraps ar
    shown on the remote.
 5. Wi-Fi turns itself off after 15 minutes unused, to save battery.
 
+**Setting your location for day and night**
+
+On the same web page, the **Day and night** card sets where you are, so the colours change
+at your sunset and sunrise. Pick your nearest city (the page suggests one from your phone's
+time zone), or paste exact coordinates from a maps app, and tap **Save location**. The card
+shows today's sunrise and sunset. If the remote doesn't know the time yet, opening the page
+also sets its clock from your phone.
+
 Saving your home Wi-Fi also lets the remote fetch the time at start-up for the day/night
 colours.
 
@@ -298,7 +305,8 @@ Settings you change this way are remembered. Every few seconds the monitor also 
 | Pointer drifts | Turn Air off and on again and keep the remote still while it says *Hold still...*. |
 | Pointer moves the wrong way | `swap`, `invx` or `invy` (section 10). |
 | Computer doesn't see the remote | Remove any old **Shire Air Mouse** entry from the computer's Bluetooth list and pair again. |
-| Always in the day colours | The remote doesn't know the time yet: save your home Wi-Fi on the Workshop page (section 9) and restart it. |
+| Always in the day colours | The remote doesn't know the time yet: open the Workshop web page once (it sets the clock from your phone), or save your home Wi-Fi so it fetches the time at start-up (section 9). |
+| Colours change at the wrong time | Set your location on the Workshop web page (section 9). |
 | A switch doesn't work | Type `btn` in the serial monitor while holding it. No change means a wiring problem. |
 
 ## 12. Changing the case design

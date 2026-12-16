@@ -10,6 +10,8 @@
 #include <esp_random.h>
 #include <time.h>
 #include "ui_config.h"
+#include "daynight.h"
+#include "ui_theme.h"
 #include <esp_netif.h>
 #include <dhcpserver/dhcpserver.h>
 
@@ -121,6 +123,56 @@ static void handle_run() {
   if (i < 0 || i >= macros_count()) return send_error(400, "no such macro");
   macro_run(i);
   send_ok();
+}
+
+// ---- Day and night: location, sunrise/sunset, and the time from the phone ----
+static void send_location() {
+  DayNightPlace p = daynight_place();
+  JsonDocument d;
+  d["lat"] = p.lat;
+  d["lon"] = p.lon;
+  d["tz"] = p.tz;
+  d["name"] = p.name;
+  d["time_known"] = clock_valid();
+  time_t rise, set;
+  if (daynight_sun_today(&rise, &set)) {
+    d["now"] = (long long)time(nullptr);  // seconds since 1970, UTC: the phone shows them in local time
+    d["sunrise"] = (long long)rise;
+    d["sunset"] = (long long)set;
+    d["night"] = daynight_is_night();
+  }
+  d["palette"] = ui_pal->name;
+  String out;
+  serializeJson(d, out);
+  server.send(200, "application/json", out);
+}
+
+static void handle_get_location() {
+  if (!pin_ok()) return;
+  send_location();
+}
+
+static void handle_put_location() {
+  if (!pin_ok()) return;
+  JsonDocument d;
+  if (deserializeJson(d, server.arg("plain"))) return send_error(400, "bad request");
+  if (!d["lat"].is<double>() || !d["lon"].is<double>()) return send_error(400, "latitude and longitude needed");
+  DayNightPlace p;
+  p.lat = d["lat"].as<double>();
+  p.lon = d["lon"].as<double>();
+  p.tz = d["tz"] | "";
+  p.name = d["name"] | "";
+  p.name.trim();
+  if (!daynight_set_place(p)) return send_error(400, "latitude -90 to 90, longitude -180 to 180, and a time zone");
+  send_location();
+}
+
+static void handle_time() {
+  if (!pin_ok()) return;
+  JsonDocument d;
+  if (deserializeJson(d, server.arg("plain")) || !d["now"].is<long long>()) return send_error(400, "bad request");
+  clock_set((time_t)d["now"].as<long long>());
+  send_location();
 }
 
 static void handle_scan() {
@@ -254,6 +306,9 @@ void web_begin() {
   server.on("/api/reset", HTTP_POST, handle_reset);
   server.on("/api/run", HTTP_POST, handle_run);
   server.on("/api/scan", HTTP_GET, handle_scan);
+  server.on("/api/location", HTTP_GET, handle_get_location);
+  server.on("/api/location", HTTP_POST, handle_put_location);
+  server.on("/api/time", HTTP_POST, handle_time);
   server.on("/api/wifi", HTTP_POST, handle_wifi);
   server.on("/api/forget", HTTP_POST, handle_forget);
   server.onNotFound([]() {
@@ -307,7 +362,7 @@ static const uint32_t TIME_SYNC_TIMEOUT_MS = 25000;
 static void start_sntp() {
   if (s_sntp_started) return;
   s_sntp_started = true;
-  configTzTime(TIME_ZONE, "pool.ntp.org", "time.nist.gov");
+  configTzTime(daynight_place().tz.c_str(), "pool.ntp.org", "time.nist.gov");
 }
 
 void web_time_sync() {
