@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each release of the Shire Air Mouse firmware. Ready-to-flash files for
-every version are on the [Releases page](https://github.com/Guardian0flight/air-mouse/releases).
+every version are on the [Releases page](https://github.com/Guardian0flight/shire-htpc-remote/releases).
 
 Versions are numbered *major.minor.fix*: a new minor number adds or changes features, a
 new fix number only fixes things.
@@ -76,13 +76,13 @@ First release, with a ready-to-flash firmware file built by GitHub.
   closes when switching off.
 - Shire colours by day and dark Mirkwood colours after sunset (time from the board's
   clock chip, or briefly from home Wi-Fi).
-- Customizing guide ([docs/CUSTOMIZING.md](https://github.com/Guardian0flight/air-mouse/blob/main/docs/CUSTOMIZING.md)): colours, names,
+- Customizing guide ([docs/CUSTOMIZING.md](https://github.com/Guardian0flight/shire-htpc-remote/blob/main/docs/CUSTOMIZING.md)): colours, names,
   labels, timings.
-- Step-by-step build guide ([docs/BUILD.md](https://github.com/Guardian0flight/air-mouse/blob/main/docs/BUILD.md)) and a 3D-printable case
+- Step-by-step build guide ([docs/BUILD.md](https://github.com/Guardian0flight/shire-htpc-remote/blob/main/docs/BUILD.md)) and a 3D-printable case
   (`case/`).
 - MIT license and third-party notices.
 
-[Unreleased]: https://github.com/Guardian0flight/air-mouse/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/Guardian0flight/air-mouse/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/Guardian0flight/air-mouse/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/Guardian0flight/air-mouse/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Guardian0flight/shire-htpc-remote/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Guardian0flight/shire-htpc-remote/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/Guardian0flight/shire-htpc-remote/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/Guardian0flight/shire-htpc-remote/releases/tag/v1.0.0

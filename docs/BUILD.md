@@ -84,13 +84,13 @@ PlatformIO also recommends installing its
 With Git:
 
 ```bash
-git clone https://github.com/Guardian0flight/air-mouse.git
-cd air-mouse
+git clone https://github.com/Guardian0flight/shire-htpc-remote.git
+cd shire-htpc-remote
 ```
 
 Or, without Git: on the GitHub page click **Code → Download ZIP** and unzip it.
 
-In VS Code, use **File → Open Folder** and pick the `air-mouse` folder (the one that
+In VS Code, use **File → Open Folder** and pick the `shire-htpc-remote` folder (the one that
 contains `platformio.ini`). PlatformIO recognises it as a project.
 
 ## 4. Before you build: a few settings
@@ -110,7 +110,7 @@ any time later and simply upload again.
 1. Plug the board into your computer with the USB-C cable.
 2. Build and upload:
    - **VS Code**: click the **→ (Upload)** arrow in the blue bar at the bottom of the window.
-   - **Command line**, inside the `air-mouse` folder:
+   - **Command line**, inside the `shire-htpc-remote` folder:
 
      ```bash
      pio run -t upload
@@ -125,13 +125,13 @@ If the upload fails, see [Troubleshooting](#11-troubleshooting).
 
 ## 5b. Or: flash a ready-made firmware file
 
-No building needed. Each [release](https://github.com/Guardian0flight/air-mouse/releases)
+No building needed. Each [release](https://github.com/Guardian0flight/shire-htpc-remote/releases)
 has a one-file firmware image, built by GitHub from the source code.
 
 What you get with it: the default settings, so the Bluetooth name is *Shire Air Mouse*.
 For other changes, build it yourself (sections 2-5). It's for current boards with 8 MB PSRAM.
 
-1. From the [latest release](https://github.com/Guardian0flight/air-mouse/releases/latest),
+1. From the [latest release](https://github.com/Guardian0flight/shire-htpc-remote/releases/latest),
    download `shire-air-mouse-<version>.bin`.
 2. Open **[Espressif's web flasher](https://espressif.github.io/esptool-js/)** in
    **Chrome or Edge** (other browsers can't talk to USB devices).

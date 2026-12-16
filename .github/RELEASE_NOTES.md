@@ -12,7 +12,7 @@ Plug the board in with a USB-C data cable, open
 click **Connect**, choose the board's port, set **Flash Address** to `0x0`, pick the `.bin`
 file and click **Program**. Then press the board's **RST** button.
 Step-by-step instructions and a command-line alternative:
-[docs/BUILD.md](https://github.com/Guardian0flight/air-mouse/blob/main/docs/BUILD.md#5b-or-flash-a-ready-made-firmware-file).
+[docs/BUILD.md](https://github.com/Guardian0flight/shire-htpc-remote/blob/main/docs/BUILD.md#5b-or-flash-a-ready-made-firmware-file).
 
 ### Before you flash
 - **Board**: Waveshare ESP32-S3-Touch-LCD-1.69 with 8 MB PSRAM (current boards). Early
