@@ -32,22 +32,29 @@ Screenshots taken from the device itself (240 x 280 screen).
 
 ![Start-up animation: the round green door opens and the view moves into the lamplit hall](docs/images/door_intro.png)
 
-## Hardware
+## Build your own
 
-- Waveshare **ESP32-S3-Touch-LCD-1.69** (240x280 touch screen, IMU, battery charger)
-- 3.7 V LiPo battery (3000 mAh, 67 x 36 x 12 mm fits the case)
-- 3 Kailh Choc switches wired to GND: Left click GPIO2, Right click GPIO17, Air GPIO18
-- 6 x M2 self-tapping screws, 6-10 mm long, for the case
+**[docs/BUILD.md](docs/BUILD.md)** walks through the whole build step by step: parts,
+installing the free tools, uploading the firmware, pairing, printing the case, wiring,
+assembly and troubleshooting. No AI tools or programming experience needed.
 
-## Build and flash
+**Parts in short**
 
-Uses [PlatformIO](https://platformio.org/):
+- Waveshare **ESP32-S3-Touch-LCD-1.69** (240x280 touch screen, motion sensor, battery charger)
+- 3.7 V LiPo battery, up to 67 x 36 x 12 mm (a 3000 mAh cell fits)
+- 3 Kailh Choc switches: Left click (GPIO 2), Right click (GPIO 17), Air (GPIO 18), each to GND
+- 6 x M2 self-tapping screws, 6-10 mm, and a 3D printer for the case
+
+**Quick start** for those who already use [PlatformIO](https://platformio.org/):
 
 ```bash
+git clone https://github.com/Guardian0flight/air-mouse.git
+cd air-mouse
 pio run -t upload
 ```
 
-Then pair "Shire Air Mouse" from the PC's Bluetooth settings.
+Then pair **Shire Air Mouse** from your computer's Bluetooth settings. Print the ready-made
+STL files in [`case/out/`](case/out) (start with `fit_test_head.stl`).
 
 ## Make it your own
 
@@ -57,16 +64,10 @@ See **[docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)**.
 
 ## Case
 
-`case/case.py` is a parametric CadQuery model. To rebuild the STEP (for Onshape / other CAD)
-and STL (for printing) files:
-
-```bash
-python3 -m venv case/.venv && case/.venv/bin/pip install cadquery matplotlib
-case/.venv/bin/python case/case.py              # writes case/out/*.step, *.stl
-case/.venv/bin/python case/render.py case/out   # preview images
-```
-
-Print `fit_test_head.stl` first to check the screen and side buttons fit your board.
+A wand-shaped case in two parts that screw together, with the screen sitting flush on top.
+It's a parametric [CadQuery](https://cadquery.readthedocs.io/) model,
+[`case/case.py`](case/case.py), with STEP files for CAD programs and print-ready STL files in
+[`case/out/`](case/out). See [BUILD.md](docs/BUILD.md#12-changing-the-case-design) to change it.
 
 ![Case views: the front with a hobbit-door arch around the screen, the back with an engraved leaf, and the inside of both halves](case/out/views.png)
 
