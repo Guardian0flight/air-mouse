@@ -1,0 +1,70 @@
+# Builds the firmware on GitHub's servers and, for a version tag (v1.0.0, ...), publishes a
+# GitHub Release with a one-file image that can be flashed from a web browser.
+#   Publish a release:  git tag v1.0.1 && git push origin v1.0.1
+#   Test build only:    Actions tab -> "Release firmware" -> Run workflow (image is attached
+#                       to the run as an artifact; nothing is published)
+name: Release firmware
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to create the release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO and esptool
+        run: pip install platformio esptool==4.8.1
+
+      - name: Build firmware
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.sha) }}
+        run: |
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          PLATFORMIO_BUILD_FLAGS="-DFW_VERSION=\\\"$VERSION\\\"" pio run
+
+      - name: Make the one-file image
+        run: |
+          B=.pio/build/airmouse
+          NAME="shire-air-mouse-$VERSION.bin"
+          mkdir dist
+          # Same files, offsets and flash settings that "pio run -t upload" writes
+          python -m esptool --chip esp32s3 merge_bin -o "dist/$NAME" \
+            --flash_mode dio --flash_freq 80m --flash_size 16MB \
+            0x0 "$B/bootloader.bin" \
+            0x8000 "$B/partitions.bin" \
+            0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 "$B/firmware.bin"
+          cp LICENSE THIRD_PARTY_NOTICES.md dist/
+          (cd dist && sha256sum "$NAME" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Keep the files with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: shire-air-mouse-${{ env.VERSION }}
+          path: dist/
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" dist/* \
+            --title "Shire Air Mouse $VERSION" \
+            --notes-file .github/RELEASE_NOTES.md

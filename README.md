@@ -45,6 +45,10 @@ assembly and troubleshooting. No AI tools or programming experience needed.
 - 3 Kailh Choc switches: Left click (GPIO 2), Right click (GPIO 17), Air (GPIO 18), each to GND
 - 6 x M2 self-tapping screws, 6-10 mm, and a 3D printer for the case
 
+**No build tools?** Download the ready-made firmware from the
+[latest release](https://github.com/Guardian0flight/air-mouse/releases/latest) and flash it
+from your browser: see [BUILD.md, section 5b](docs/BUILD.md#5b-or-flash-a-ready-made-firmware-file).
+
 **Quick start** for those who already use [PlatformIO](https://platformio.org/):
 
 ```bash

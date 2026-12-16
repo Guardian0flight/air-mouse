@@ -3,6 +3,9 @@
 A step-by-step guide, from parts to a working remote. No AI tools needed: everything is
 done with free software and normal maker tools.
 
+> **Just want to flash it?** Skip sections 2-5: download the ready-made firmware and flash
+> it from your browser, see [section 5b](#5b-or-flash-a-ready-made-firmware-file).
+
 **Contents**
 
 1. [What you need](#1-what-you-need)
@@ -10,6 +13,7 @@ done with free software and normal maker tools.
 3. [Get the code](#3-get-the-code)
 4. [Before you build: a few settings](#4-before-you-build-a-few-settings)
 5. [Build and upload the firmware](#5-build-and-upload-the-firmware)
+   (or [5b. flash a ready-made firmware file](#5b-or-flash-a-ready-made-firmware-file))
 6. [Pair it with your computer](#6-pair-it-with-your-computer)
 7. [Print the case](#7-print-the-case)
 8. [Wire and assemble](#8-wire-and-assemble)
@@ -121,6 +125,44 @@ any time later and simply upload again.
 4. When it says `SUCCESS`, the board restarts and plays the hobbit-door animation.
 
 If the upload fails, see [Troubleshooting](#11-troubleshooting).
+
+## 5b. Or: flash a ready-made firmware file
+
+No building needed. Each [release](https://github.com/Guardian0flight/air-mouse/releases)
+has a one-file firmware image, built by GitHub from the source code.
+
+What you get with it: the default settings, so the Bluetooth name is *Shire Air Mouse* and
+the day/night colours follow sunset in the middle of the **US Eastern** time zone. For
+your own location or other changes, build it yourself (sections 2-5). It's for current
+boards with 8 MB PSRAM.
+
+1. From the [latest release](https://github.com/Guardian0flight/air-mouse/releases/latest),
+   download `shire-air-mouse-<version>.bin`.
+2. Open **[Espressif's web flasher](https://espressif.github.io/esptool-js/)** in
+   **Chrome or Edge** (other browsers can't talk to USB devices).
+3. Plug the board in with a USB-C data cable and click **Connect**. Pick the board's port
+   (often called *USB JTAG/serial debug unit*).
+4. Under **Program**, set **Flash Address** to `0x0`, choose the `.bin` file, and click
+   **Program**. It takes about a minute.
+5. Press the board's **RST** button. The hobbit door opens.
+
+Flashing this way **resets saved settings**: speed, saved Wi-Fi and Bluetooth pairing.
+Remove the old *Shire Air Mouse* from your computer's Bluetooth list and pair again
+(section 6). Your macros are kept.
+
+**From the command line instead** (any system with Python):
+
+```bash
+pip install esptool
+python -m esptool --chip esp32s3 write_flash 0x0 shire-air-mouse-v1.0.0.bin
+```
+
+**Checking the download (optional)**: compare the file's SHA-256 with `SHA256SUMS.txt`
+from the release, e.g. `sha256sum -c SHA256SUMS.txt` on Linux, `shasum -a 256 <file>` on
+macOS, or `certutil -hashfile <file> SHA256` on Windows.
+
+If the web flasher can't connect, put the board in upload mode by hand: hold **BOOT**,
+tap **RST**, release **BOOT**, and click Connect again.
 
 ## 6. Pair it with your computer
 
@@ -240,6 +282,7 @@ pio device monitor --dtr 1 --rts 0
 | `theme day` / `theme night` / `theme auto` | Try the colour themes |
 | `macros`, `macros reset` | Show the macros, or go back to the default set |
 | `wifi on` / `wifi off` | Same as the Workshop button |
+| `version` | Show the firmware version |
 
 Settings you change this way are remembered. Every few seconds the monitor also prints a
 `[status]` line with the connection, battery and screen state.

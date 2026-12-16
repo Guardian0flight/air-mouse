@@ -16,6 +16,11 @@
 #include "ui_config.h"
 #include "daynight.h"
 
+// Firmware version: release builds set it from the Git tag (-DFW_VERSION=\"v1.0.0\").
+#ifndef FW_VERSION
+#define FW_VERSION "dev"
+#endif
+
 static bool imu_ok = false;
 
 static void update_status() {
@@ -86,6 +91,8 @@ static void poll_serial() {
       ui_screenshot();
     } else if (line.startsWith("page ")) {
       ui_show_page(line.substring(5).toInt());
+    } else if (line == "version") {
+      Serial.printf("[main] %s firmware %s\n", DEVICE_NAME, FW_VERSION);
     } else if (line == "clock") {
       clock_print_status();
     } else if (line.startsWith("theme ")) {  // theme day | night | auto
@@ -125,7 +132,7 @@ void setup() {
 
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n=== Air Mouse step 8 ===");
+  Serial.printf("\n=== %s firmware %s ===\n", DEVICE_NAME, FW_VERSION);
 
   i2c_mutex();  // create the bus lock before any task uses I2C
   Wire.begin(I2C_SDA, I2C_SCL, 400000);
