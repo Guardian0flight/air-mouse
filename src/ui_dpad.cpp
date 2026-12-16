@@ -162,6 +162,7 @@ void page_dpad_build(lv_obj_t *page) {
   lv_obj_set_style_text_font(pad_label, &lv_font_montserrat_28, 0);
   lv_obj_center(pad_label);
 
+  if (label_reset_timer) lv_timer_del(label_reset_timer);  // from an earlier build of the screen
   label_reset_timer = lv_timer_create(reset_label, 220, nullptr);
   lv_timer_pause(label_reset_timer);
 

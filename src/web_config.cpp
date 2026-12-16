@@ -8,6 +8,8 @@
 #include <Preferences.h>
 #include <ArduinoJson.h>
 #include <esp_random.h>
+#include <time.h>
+#include "ui_config.h"
 #include <esp_netif.h>
 #include <dhcpserver/dhcpserver.h>
 
@@ -297,7 +299,48 @@ void web_set_enabled(bool on) {
   changed();
 }
 
+// ---------------- Internet time ----------------
+static bool s_time_sync = false, s_sntp_started = false;
+static uint32_t s_time_sync_started;
+static const uint32_t TIME_SYNC_TIMEOUT_MS = 25000;
+
+static void start_sntp() {
+  if (s_sntp_started) return;
+  s_sntp_started = true;
+  configTzTime(TIME_ZONE, "pool.ntp.org", "time.nist.gov");
+}
+
+void web_time_sync() {
+  if (!s_ssid.length()) {
+    Serial.println("[clock] no home Wi-Fi saved, so no internet time (the day theme stays on)");
+    return;
+  }
+  if (s_enabled) return;  // Wi-Fi already on: the time comes in once it's online
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(HOSTNAME);
+  WiFi.begin(s_ssid.c_str(), s_pass.c_str());
+  s_time_sync = true;
+  s_time_sync_started = millis();
+  Serial.printf("[clock] joining %s for the time\n", s_ssid.c_str());
+}
+
+static void time_sync_loop() {
+  if (s_enabled) {  // the Workshop page took over the Wi-Fi
+    s_time_sync = false;
+    return;
+  }
+  if (WiFi.status() == WL_CONNECTED) start_sntp();
+  bool got = time(nullptr) > 1735689600;
+  bool late = millis() - s_time_sync_started > TIME_SYNC_TIMEOUT_MS;
+  if (!got && !late) return;
+  Serial.printf("[clock] %s; Wi-Fi off\n", got ? "got the time" : "couldn't get the time");
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  s_time_sync = false;
+}
+
 void web_loop() {
+  if (s_time_sync) time_sync_loop();
   if (!s_enabled) return;
   if (s_dns_running) dns.processNextRequest();
   if (s_server_running) server.handleClient();
@@ -320,6 +363,7 @@ void web_loop() {
       start_server();
       s_mode = WEB_ONLINE;
       s_note = "";
+      start_sntp();  // keeps the clock right while online
       Serial.printf("[web] online: http://%s.local  http://%s\n", HOSTNAME,
                     WiFi.localIP().toString().c_str());
       changed();

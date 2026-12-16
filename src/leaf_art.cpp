@@ -2,6 +2,7 @@
 #include "ui_theme.h"
 #include <math.h>
 #include <esp_heap_caps.h>
+#include <initializer_list>
 
 static lv_obj_t *holder;  // hidden parent for the drawing canvases
 static lv_obj_t *c_brooch, *c_small_on, *c_small_off, *c_knob, *c_filigree, *c_faint;
@@ -115,24 +116,34 @@ static void draw_brooch(lv_obj_t *c, float bx, float by, float a_deg, float len,
   }
 }
 
+static void clear(lv_obj_t *c) { lv_canvas_fill_bg(c, lv_color_black(), LV_OPA_TRANSP); }
+
+// Canvases are made once; the art is redrawn whenever the palette changes.
+static const UiPalette *drawn_with = nullptr;
+
 static void build() {
-  if (c_brooch) return;
+  if (!c_brooch) {
+    c_brooch = make_canvas(BROOCH_W, BROOCH_H);
+    c_small_on = make_canvas(SMALL_W, SMALL_H);
+    c_small_off = make_canvas(SMALL_W, SMALL_H);
+    c_knob = make_canvas(KNOB_W, KNOB_H);
+    c_filigree = make_canvas(FIL_W, FIL_H);
+    c_faint = make_canvas(FAINT, FAINT);
+  }
+  if (drawn_with == ui_pal) return;
+  drawn_with = ui_pal;
+  for (lv_obj_t *c : {c_brooch, c_small_on, c_small_off, c_knob, c_filigree, c_faint}) clear(c);
   lv_color_t em_d = COLOR_ENAMEL, em_l = COLOR_ENAMEL_LIGHT;
 
-  c_brooch = make_canvas(BROOCH_W, BROOCH_H);
   draw_brooch(c_brooch, 12, BROOCH_H / 2.0f, 0, 49, 22, em_d, em_l, true, true);
 
-  c_small_on = make_canvas(SMALL_W, SMALL_H);
   draw_brooch(c_small_on, 2, SMALL_H / 2.0f, 0, 18, 9, em_d, em_l, false, false);
-  c_small_off = make_canvas(SMALL_W, SMALL_H);
   draw_brooch(c_small_off, 2, SMALL_H / 2.0f, 0, 18, 9, COLOR_LAMP_WAITING,
               COLOR_LAMP_WAITING_LT, false, false);
 
-  c_knob = make_canvas(KNOB_W, KNOB_H);
   draw_brooch(c_knob, 2, KNOB_H / 2.0f, 0, 22, 11, em_d, em_l, false, false);
 
   // Filigree: two fine silver strands that taper out from a central brooch
-  c_filigree = make_canvas(FIL_W, FIL_H);
   float mid = FIL_W / 2.0f, cy = FIL_H / 2.0f;
   for (int s = -1; s <= 1; s += 2) {
     lv_point_t wave[14];
@@ -155,7 +166,6 @@ static void build() {
   draw_brooch(c_filigree, mid - 10, cy, 0, 20, 10, em_d, em_l, false, false);
 
   // Faint leaf cluster for the bottom corners (no silver: kept quiet behind controls)
-  c_faint = make_canvas(FAINT, FAINT);
   leaf_poly(c_faint, 2, 2, 20, 34, 13, 0, 0, COLOR_LEAF);
   leaf_poly(c_faint, 2, 2, 70, 34, 13, 0, 0, COLOR_LEAF);
   leaf_poly(c_faint, 2, 2, 45, 44, 15, 0, 0, COLOR_LEAF_DEEP);

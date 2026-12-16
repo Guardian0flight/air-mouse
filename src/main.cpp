@@ -14,6 +14,7 @@
 #include "hobbit_door.h"
 #include "ui.h"
 #include "ui_config.h"
+#include "daynight.h"
 
 static bool imu_ok = false;
 
@@ -85,6 +86,11 @@ static void poll_serial() {
       ui_screenshot();
     } else if (line.startsWith("page ")) {
       ui_show_page(line.substring(5).toInt());
+    } else if (line == "clock") {
+      clock_print_status();
+    } else if (line.startsWith("theme ")) {  // theme day | night | auto
+      String m = line.substring(6);
+      daynight_force(m == "day" ? 1 : m == "night" ? 2 : 0);
     } else if (line == "intro") {
       door_intro_play();
     } else if (line == "outro") {
@@ -133,6 +139,7 @@ void setup() {
   if (imu_ok) air_begin();
   macros_begin();
   web_begin();
+  daynight_begin();  // picks the day or night palette before the screen is built
   ui_build();
   buttons_begin();
   door_intro_play();
@@ -148,6 +155,7 @@ void loop() {
   buttons_poll();
   poll_serial();
   web_loop();
+  daynight_loop();
   power_loop();
   display_loop();
   delay(5);

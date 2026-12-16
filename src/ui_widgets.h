@@ -18,3 +18,6 @@ lv_obj_t *make_page_title(lv_obj_t *parent, const char *text, lv_coord_t y);
 
 // Recolors every lamp made by make_page_title.
 void set_title_lamps(bool connected);
+
+// Forget widgets kept for later updates (call before the screen is rebuilt).
+void ui_widgets_reset();

@@ -25,14 +25,14 @@ PlatformIO lives in its own venv (no global `pio`):
 
 `speed N`, `swap`, `invx`, `invy`, `air`, `cfg`, `btn`, `macros`, `macros reset`, `run N`, `wifi on|off`, plus test hooks:
 - `shot` dumps the LVGL screen as hex RGB565 between `SHOT w h` / `ENDSHOT` lines (convert to PNG with PIL, little-endian 565). Use it to check UI changes visually before asking the user.
-- `page N` jumps to a page; `wrapl` / `wrapr` trigger wrap-around paging.
+- `clock` prints time/sunrise/sunset/palette; `theme day|night|auto` forces a palette; `page N` jumps to a page; `wrapl` / `wrapr` trigger wrap-around paging.
 - `intro`, `outro` play the hobbit-door animations; `doorf i|o <ms>` shows one frame (so `shot` can capture it), `doorclear` removes it.
 
 Log lines are tagged `[ble] [air] [btn] [pwr] [ui] [door] [status] ...`; `[status]` prints every 5 s.
 
 ## Architecture
 
-`setup()` order matters: SYS_EN held HIGH first (keeps battery power on), I2C mutex created before any I2C user, then display -> power -> IMU -> BLE -> air -> macros -> web -> `ui_build` -> buttons -> `door_intro_play()` (blocking). `loop()` polls status/buttons/serial/web/power and calls `display_loop()` (LVGL `lv_timer_handler`).
+`setup()` order matters: SYS_EN held HIGH first (keeps battery power on), I2C mutex created before any I2C user, then display -> power -> IMU -> BLE -> air -> macros -> web -> `daynight_begin` (sets the palette) -> `ui_build` -> buttons -> `door_intro_play()` (blocking). `loop()` polls status/buttons/serial/web/power and calls `display_loop()` (LVGL `lv_timer_handler`).
 
 Concurrency:
 - `air_mouse.cpp` runs a 200 Hz task on core 1 (gyro -> mouse deltas); `macros.cpp` runs a queue-driven runner task. Both send HID reports from outside the LVGL loop.
@@ -56,7 +56,7 @@ LVGL pitfalls hit here:
 
 ## UI style
 
-Every screen uses the Shire theme: colors only from `src/ui_theme.h`, named by role (`COLOR_BUTTON`, `COLOR_TEXT`, ... and `DOOR_*` for the door scene), never `lv_color_hex` literals in UI code; `UI_THEME` picks a palette block (Shire default, Mirkwood dark). User-facing names, labels, captions and screen timings come from `src/ui_config.h`; `docs/CUSTOMIZING.md` is the user guide to both files, so keep it in step. Leaf greens, bark brown, silver "mithril" accents, round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
+Colors only via the role macros in `src/ui_theme.h` (`COLOR_BUTTON`, `COLOR_TEXT`, ..., which read the active `UiPalette`; `DOOR_*` constants for the door scene), never `lv_color_hex` literals in UI code. Palettes live in `src/ui_theme.cpp` (Shire by day, Mirkwood by night). `daynight.cpp` picks one from sunrise/sunset (PCF85063 RTC, else a brief NTP fetch over saved home Wi-Fi via `web_time_sync()`) and calls `ui_set_palette()`, which deletes and rebuilds the tileview and dots: anything a page keeps across builds (timers, widget lists, cached state) must be reset in its build function. Leaf art redraws itself when `ui_pal` changes. User-facing names, labels, captions and screen timings come from `src/ui_config.h`; `docs/CUSTOMIZING.md` is the user guide to both files, so keep it in step. Leaf greens, bark brown, silver "mithril" accents, round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
 
 ## Case (`case/`)
 

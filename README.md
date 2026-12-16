@@ -9,6 +9,8 @@ opens when it starts up and closes when it switches off.
 - **D-pad page**: swipe for arrow keys, tap for Enter, plus Back and Menu
 - **Macros page**: one-tap shortcuts and media keys, edited from your phone over Wi-Fi
 - **Workshop page**: Wi-Fi setup, PIN and status
+- **Day and night themes**: Shire colours by day, dark Mirkwood after sunset (time from the
+  board's clock chip, or briefly from home Wi-Fi)
 - Pairs as a normal Bluetooth keyboard + mouse + media remote, no software needed on the PC
 - 3D-printable wand-style case (`case/`)
 
@@ -31,7 +33,8 @@ Then pair "Shire Air Mouse" from the PC's Bluetooth settings.
 
 ## Make it your own
 
-Colours, names, labels, animations and screen timings are all in two commented files.
+Colours, day/night switching, names, labels, animations and screen timings are all in a few
+commented files.
 See **[docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)**.
 
 ## Case

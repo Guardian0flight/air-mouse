@@ -67,6 +67,7 @@ void power_activity() {
 }
 
 bool power_screen_off() { return s_state == SCREEN_OFF; }
+bool power_screen_resting() { return s_state != SCREEN_ON; }
 void power_wake() { power_activity(); }
 void power_screen_sleep() { set_state(SCREEN_OFF); }
 

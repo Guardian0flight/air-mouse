@@ -1,5 +1,6 @@
 #pragma once
 #include <lvgl.h>
+#include "ui_theme.h"
 
 // Builds the main remote screen (Shire theme).
 void ui_build();
@@ -12,6 +13,10 @@ void ui_refresh_speed();
 
 // Call a few times a second: picks up changes such as edited macros.
 void ui_poll();
+
+// Redraws the whole screen in another palette, staying on the same page. Returns false
+// (try again shortly) if a page slide is under way.
+bool ui_set_palette(const UiPalette *pal);
 
 // Jump to a page (0 = Mouse). Used by the "page" serial command.
 void ui_show_page(int index);

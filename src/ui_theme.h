@@ -1,90 +1,77 @@
 // =============================================================================
-//  UI COLOURS - change the look of every screen from this one file.
+//  UI COLOURS
+//  The palettes themselves (Shire by day, Mirkwood by night, or your own) are in
+//  ui_theme.cpp; which one shows when is set in ui_config.h. See docs/CUSTOMIZING.md.
 //
-//  Quick start:
-//    1. Pick a ready-made theme with UI_THEME below, or
-//    2. Copy a theme block, give it a new number, and change its colours.
-//  Colours are 0xRRGGBB hex, as on the web (any online "hex colour picker" helps).
-//  The panel shows 16-bit colour, so very close shades can look the same.
-//
-//  Each colour is named for its JOB, not its hue, so you can recolour one thing
-//  (say, the buttons) without touching anything else. See docs/CUSTOMIZING.md.
+//  UI code uses only the COLOR_... names below, never raw hex values, so every
+//  colour follows the active palette.
 // =============================================================================
 #pragma once
 #include <lvgl.h>
+#include <stdint.h>
 
-#define UI_THEME_SHIRE    1   // pale spring green, bark brown, green doors, silver leaf brooches
-#define UI_THEME_MIRKWOOD 2   // dark forest at night: deep greens, moonlit silver, bright emerald
+// One colour per job. Values are 0xRRGGBB.
+struct UiPalette {
+  const char *name;
+  uint32_t bg_top;
+  uint32_t bg_bottom;
+  uint32_t title;
+  uint32_t text;
+  uint32_t text_soft;
+  uint32_t text_warn;
+  uint32_t panel;
+  uint32_t panel_pressed;
+  uint32_t border;
+  uint32_t button;
+  uint32_t button_pressed;
+  uint32_t text_on_button;
+  uint32_t door_caption;
+  uint32_t active;
+  uint32_t accent;
+  uint32_t prompt_bg;
+  uint32_t leaf;
+  uint32_t leaf_deep;
+  uint32_t metal;
+  uint32_t metal_dark;
+  uint32_t enamel;
+  uint32_t enamel_light;
+  uint32_t lamp_waiting;
+  uint32_t lamp_waiting_lt;
+};
 
-#ifndef UI_THEME
-#define UI_THEME UI_THEME_SHIRE   // <-- choose the theme here
-#endif
+extern const UiPalette PALETTE_SHIRE;     // light: spring green, bark brown, silver brooches
+extern const UiPalette PALETTE_MIRKWOOD;  // dark: forest at night, moonlit silver
+
+// The palette on screen now. Change it with ui_set_palette() (ui.h), which rebuilds
+// the screen in the new colours.
+extern const UiPalette *ui_pal;
+
+#define COLOR_BG_TOP           lv_color_hex(ui_pal->bg_top)
+#define COLOR_BG_BOTTOM        lv_color_hex(ui_pal->bg_bottom)
+#define COLOR_TITLE            lv_color_hex(ui_pal->title)
+#define COLOR_TEXT             lv_color_hex(ui_pal->text)
+#define COLOR_TEXT_SOFT        lv_color_hex(ui_pal->text_soft)
+#define COLOR_TEXT_WARN        lv_color_hex(ui_pal->text_warn)
+#define COLOR_PANEL            lv_color_hex(ui_pal->panel)
+#define COLOR_PANEL_PRESSED    lv_color_hex(ui_pal->panel_pressed)
+#define COLOR_BORDER           lv_color_hex(ui_pal->border)
+#define COLOR_BUTTON           lv_color_hex(ui_pal->button)
+#define COLOR_BUTTON_PRESSED   lv_color_hex(ui_pal->button_pressed)
+#define COLOR_TEXT_ON_BUTTON   lv_color_hex(ui_pal->text_on_button)
+#define COLOR_DOOR_CAPTION     lv_color_hex(ui_pal->door_caption)
+#define COLOR_ACTIVE           lv_color_hex(ui_pal->active)
+#define COLOR_ACCENT           lv_color_hex(ui_pal->accent)
+#define COLOR_PROMPT_BG        lv_color_hex(ui_pal->prompt_bg)
+#define COLOR_LEAF             lv_color_hex(ui_pal->leaf)
+#define COLOR_LEAF_DEEP        lv_color_hex(ui_pal->leaf_deep)
+#define COLOR_METAL            lv_color_hex(ui_pal->metal)
+#define COLOR_METAL_DARK       lv_color_hex(ui_pal->metal_dark)
+#define COLOR_ENAMEL           lv_color_hex(ui_pal->enamel)
+#define COLOR_ENAMEL_LIGHT     lv_color_hex(ui_pal->enamel_light)
+#define COLOR_LAMP_WAITING     lv_color_hex(ui_pal->lamp_waiting)
+#define COLOR_LAMP_WAITING_LT  lv_color_hex(ui_pal->lamp_waiting_lt)
 
 #define UI_RGB(c) lv_color_hex(c)
-
-#if UI_THEME == UI_THEME_SHIRE
-// ------------------------------------------------------------- Shire (default)
-// Screen background: a gentle top-to-bottom gradient
-#define COLOR_BG_TOP          UI_RGB(0xEAF2D3)  // pale spring green
-#define COLOR_BG_BOTTOM       UI_RGB(0xCFE2A8)  // fresh leaf
-// Text
-#define COLOR_TITLE           UI_RGB(0x2A4A1B)  // page titles, Wi-Fi PIN, big labels
-#define COLOR_TEXT            UI_RGB(0x5C4326)  // normal text (bark brown)
-#define COLOR_TEXT_SOFT       UI_RGB(0x7A6440)  // hints, "OK" on the swipe pad
-#define COLOR_TEXT_WARN       UI_RGB(0x8B2E1F)  // low-battery warning
-// Light controls: pill buttons, the swipe pad, Air while off
-#define COLOR_PANEL           UI_RGB(0xCFE2A8)
-#define COLOR_PANEL_PRESSED   UI_RGB(0xB3CE84)  // moss
-#define COLOR_BORDER          UI_RGB(0x5C4326)  // outlines of panels and doors
-// Strong controls: round doors, macro tiles, Air while on, page dots
-#define COLOR_BUTTON          UI_RGB(0x3F6B2A)  // round-door green
-#define COLOR_BUTTON_PRESSED  UI_RGB(0x2A4A1B)
-#define COLOR_TEXT_ON_BUTTON  UI_RGB(0xEAF2D3)  // labels on strong buttons
-#define COLOR_DOOR_CAPTION    UI_RGB(0xE4EAEC)  // "Left" / "Right" on the round doors
-// Accents
-#define COLOR_ACTIVE          UI_RGB(0x3E9A55)  // outline of things that are on or being touched
-#define COLOR_ACCENT          UI_RGB(0x8A979D)  // thin outlines, swipe-pad arrows, divider line
-#define COLOR_PROMPT_BG       UI_RGB(0xEAF2D3)  // the "release to switch off" box
-// Leaf-brooch art (corners, door knobs, title lamp, divider)
-#define COLOR_LEAF            UI_RGB(0x6E9F3A)  // faint leaves in the corners
-#define COLOR_LEAF_DEEP       UI_RGB(0x4F7D2C)
-#define COLOR_METAL           UI_RGB(0xE4EAEC)  // brooch veins and bright rim (mithril)
-#define COLOR_METAL_DARK      UI_RGB(0x8A979D)  // brooch outer rim and stem
-#define COLOR_ENAMEL          UI_RGB(0x1F6B3A)  // brooch enamel, shaded half
-#define COLOR_ENAMEL_LIGHT    UI_RGB(0x3E9A55)  // brooch enamel, lit half
-#define COLOR_LAMP_WAITING    UI_RGB(0xB07A1E)  // title-lamp brooch while not connected (amber)
-#define COLOR_LAMP_WAITING_LT UI_RGB(0xE0A93A)
-
-#elif UI_THEME == UI_THEME_MIRKWOOD
-// ------------------------------------------------------------- Mirkwood (dark)
-#define COLOR_BG_TOP          UI_RGB(0x1B2D20)
-#define COLOR_BG_BOTTOM       UI_RGB(0x0C160F)
-#define COLOR_TITLE           UI_RGB(0xD2EBC3)
-#define COLOR_TEXT            UI_RGB(0xB9C9AE)
-#define COLOR_TEXT_SOFT       UI_RGB(0x83997A)
-#define COLOR_TEXT_WARN       UI_RGB(0xFF8A65)
-#define COLOR_PANEL           UI_RGB(0x23392B)
-#define COLOR_PANEL_PRESSED   UI_RGB(0x30503B)
-#define COLOR_BORDER          UI_RGB(0x6A876E)
-#define COLOR_BUTTON          UI_RGB(0x2E6B45)
-#define COLOR_BUTTON_PRESSED  UI_RGB(0x1C4A2D)
-#define COLOR_TEXT_ON_BUTTON  UI_RGB(0xE6F2DC)
-#define COLOR_DOOR_CAPTION    UI_RGB(0xDDE6EA)
-#define COLOR_ACTIVE          UI_RGB(0x5FD08A)
-#define COLOR_ACCENT          UI_RGB(0x9FB2B8)
-#define COLOR_PROMPT_BG       UI_RGB(0x1B2D20)
-#define COLOR_LEAF            UI_RGB(0x3C6E44)
-#define COLOR_LEAF_DEEP       UI_RGB(0x2C5634)
-#define COLOR_METAL           UI_RGB(0xDDE6EA)
-#define COLOR_METAL_DARK      UI_RGB(0x8FA3AA)
-#define COLOR_ENAMEL          UI_RGB(0x1F7A45)
-#define COLOR_ENAMEL_LIGHT    UI_RGB(0x4CC47A)
-#define COLOR_LAMP_WAITING    UI_RGB(0xB07A1E)
-#define COLOR_LAMP_WAITING_LT UI_RGB(0xE0A93A)
-
-#else
-#error "Unknown UI_THEME: use one of the UI_THEME_... values in ui_theme.h"
-#endif
 
 // =============================================================================
 //  Hobbit-door start-up / shut-down scene (hobbit_door.cpp). Same in every theme.

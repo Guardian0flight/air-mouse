@@ -1,12 +1,13 @@
 # Customizing the Shire Air Mouse
 
-Most of the look and wording lives in **two files**, so you can make the remote your own
+Most of the look and wording lives in **three files**, so you can make the remote your own
 without reading the rest of the code:
 
 | File | What it controls |
 |---|---|
-| [`src/ui_theme.h`](../src/ui_theme.h) | Every colour on every screen, plus the hobbit-door scene |
-| [`src/ui_config.h`](../src/ui_config.h) | Bluetooth name, page titles, button labels, captions, brightness, sleep timers, animations on/off |
+| [`src/ui_theme.cpp`](../src/ui_theme.cpp) | The colour palettes: Shire (day) and Mirkwood (night), or your own |
+| [`src/ui_config.h`](../src/ui_config.h) | Which palette shows when, your location for sunset, Bluetooth name, titles, labels, captions, brightness, sleep timers, animations on/off |
+| [`src/ui_theme.h`](../src/ui_theme.h) | The hobbit-door scene colours (`DOOR_*`) and the list of palette fields |
 
 After any change, rebuild and flash (board plugged in over USB-C):
 
@@ -18,45 +19,64 @@ If the upload says the port is busy, close any serial monitor first.
 
 ---
 
-## 1. Change the colours
+## 1. Colours, day and night
 
-### Use a ready-made theme
-Open `src/ui_theme.h` and change one line:
+### Day and night
+The screen shows the **Shire** palette from sunrise to sunset and **Mirkwood** after dark.
+Set this up in `src/ui_config.h`:
 
-```c
-#define UI_THEME UI_THEME_SHIRE      // light green (default)
-#define UI_THEME UI_THEME_MIRKWOOD   // dark forest at night
-```
+- `LATITUDE` / `LONGITUDE`: roughly where you are (decimal degrees, west is negative).
+  Any map app shows them; 50 miles off only moves sunset by a few minutes.
+- `TIME_ZONE`: your zone (common ones are listed next to it).
+- `DAY_PALETTE` / `NIGHT_PALETTE`: which palette to use for each.
+- `AUTO_DAY_NIGHT 0`: always use the day palette.
 
-### Make your own theme
-1. Copy the whole `#elif UI_THEME == UI_THEME_MIRKWOOD` block (down to the next `#else`).
-2. Paste it above `#else`, change the name, e.g. `#elif UI_THEME == UI_THEME_RIVENDELL`.
-3. Add `#define UI_THEME_RIVENDELL 3` next to the other theme numbers and select it.
-4. Change the colours. Each is `0xRRGGBB` hex, the same as web colours.
+**How the remote knows the time.** The board has a clock chip. When it doesn't know the
+time (first start, or the battery ran flat), the remote joins your **saved home Wi-Fi**
+for a few seconds after switching on, fetches the time, and turns Wi-Fi off again. Save
+your Wi-Fi once from the Workshop page (section 3). With no saved Wi-Fi it stays on the
+day palette.
 
-Every colour is named for **what it does**, so you know what you are changing:
+The switch at sunrise or sunset waits until the screen has dimmed or gone off, so the
+screen never changes while you're using it.
+
+### Change a palette
+Open `src/ui_theme.cpp`. Each line is one colour, named for **what it does**, as
+`0xRRGGBB` hex (the same as web colours):
 
 | Name | Used for |
 |---|---|
-| `COLOR_BG_TOP`, `COLOR_BG_BOTTOM` | Screen background gradient |
-| `COLOR_TITLE` | Page titles, the Wi-Fi PIN |
-| `COLOR_TEXT`, `COLOR_TEXT_SOFT` | Normal text, hints |
-| `COLOR_TEXT_WARN` | Low-battery warning |
-| `COLOR_PANEL`, `COLOR_PANEL_PRESSED`, `COLOR_BORDER` | Pill buttons, swipe pad, their outlines |
-| `COLOR_BUTTON`, `COLOR_BUTTON_PRESSED`, `COLOR_TEXT_ON_BUTTON` | Round doors, macro tiles, Air ON, page dots |
-| `COLOR_DOOR_CAPTION` | "Left"/"Right" on the round doors |
-| `COLOR_ACTIVE` | Outline of anything switched on or being touched |
-| `COLOR_ACCENT` | Thin outlines, swipe-pad arrows, divider line |
-| `COLOR_LEAF`, `COLOR_LEAF_DEEP` | Faint leaves in the bottom corners |
-| `COLOR_METAL`, `COLOR_METAL_DARK` | Silver on the leaf brooches |
-| `COLOR_ENAMEL`, `COLOR_ENAMEL_LIGHT` | Green enamel on the leaf brooches |
-| `COLOR_LAMP_WAITING*` | Small title brooch while not connected |
-| `DOOR_*` | The start-up / shut-down hobbit-door scene (shared by all themes) |
+| `bg_top`, `bg_bottom` | Screen background gradient |
+| `title` | Page titles, the Wi-Fi PIN |
+| `text`, `text_soft` | Normal text, hints |
+| `text_warn` | Low-battery warning |
+| `panel`, `panel_pressed`, `border` | Pill buttons, swipe pad, their outlines |
+| `button`, `button_pressed`, `text_on_button` | Round doors, macro tiles, Air ON, page dots |
+| `door_caption` | "Left"/"Right" on the round doors |
+| `active` | Outline of anything switched on or being touched |
+| `accent` | Thin outlines, swipe-pad arrows, divider line |
+| `leaf`, `leaf_deep` | Faint leaves in the corners |
+| `metal`, `metal_dark` | Silver on the leaf brooches |
+| `enamel`, `enamel_light` | Green enamel on the leaf brooches |
+| `lamp_waiting`, `lamp_waiting_lt` | Small title brooch while not connected |
+
+Keep the lines in order: the `/* name */` comment says which colour each one is.
+
+### Make your own palette
+1. Copy the whole `PALETTE_MIRKWOOD` block in `src/ui_theme.cpp` and rename it,
+   e.g. `PALETTE_RIVENDELL` (and its `"Mirkwood"` name string).
+2. In `src/ui_theme.h`, add `extern const UiPalette PALETTE_RIVENDELL;` next to the others.
+3. In `src/ui_config.h`, set it as `DAY_PALETTE` or `NIGHT_PALETTE`.
+
+### Try palettes without waiting for sunset
+Over USB serial (115200 baud): `theme day`, `theme night`, `theme auto`. `clock` prints
+the time, today's sunrise and sunset, and the palette in use.
 
 **Tips**
 - Keep text and its background far apart in brightness, or it is hard to read on a small screen.
 - The screen shows 16-bit colour: two shades that differ only slightly may look identical.
-- Want gold brooches instead of silver? Change `COLOR_METAL` / `COLOR_METAL_DARK` only.
+- Want gold brooches instead of silver? Change `metal` / `metal_dark` only.
+- The hobbit-door start-up scene keeps its own colours (`DOOR_*` in `src/ui_theme.h`).
 
 ## 2. Change names, words and timings
 

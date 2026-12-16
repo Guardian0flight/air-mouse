@@ -1,5 +1,6 @@
 // Screen layout: swipe left/right between pages. Gold dots at the bottom show the page.
 #include "ui.h"
+#include <esp_heap_caps.h>
 #include "ui_theme.h"
 #include "ui_config.h"
 #include "ui_widgets.h"
@@ -17,6 +18,8 @@ static lv_obj_t *pages[PAGE_COUNT];
 static lv_obj_t *lbl_status;
 static lv_obj_t *air_btn, *air_lbl;
 static lv_obj_t *lbl_speed;
+static lv_obj_t *dots;
+static int s_air_state = -1;  // what the Air button shows: -1 unknown, 0 off, 1 calibrating, 2 on
 static bool s_connected = false;
 static int s_battery = -1;
 static bool s_battery_low = false;
@@ -261,6 +264,7 @@ static void refresh_status() {
 
 void ui_build() {
   lv_obj_t *scr = lv_scr_act();
+  s_air_state = -1;
   lv_obj_set_style_bg_color(scr, COLOR_BG_TOP, 0);
   lv_obj_set_style_bg_grad_color(scr, COLOR_BG_BOTTOM, 0);
   lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
@@ -302,7 +306,7 @@ void ui_build() {
   page_workshop_build(p3);
 
   // Page dots: green rings, filled for the current page
-  lv_obj_t *dots = lv_obj_create(scr);
+  dots = lv_obj_create(scr);
   lv_obj_remove_style_all(dots);
   lv_obj_set_size(dots, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(dots, LV_FLEX_FLOW_ROW);
@@ -321,9 +325,26 @@ void ui_build() {
     page_dots[i] = d;
   }
 
+  if (s_battery_low) lv_obj_set_style_text_color(lbl_status, COLOR_TEXT_WARN, 0);
   refresh_status();
-  ui_set_air(false, false);
+  ui_set_air(air_enabled(), air_calibrated());
   ui_refresh_speed();
+}
+
+bool ui_set_palette(const UiPalette *pal) {
+  if (pal == ui_pal) return true;
+  // Not in the middle of a wrap-around slide (its picture and timers point into the pages)
+  if (wrap_img || pending_wrap_page >= 0) return false;
+  int page = current_page();
+  ui_pal = pal;
+  lv_obj_del(tileview);
+  lv_obj_del(dots);
+  ui_widgets_reset();
+  ui_build();
+  ui_show_page(page);
+  Serial.printf("[ui] palette: %s (free memory %u, PSRAM %u)\n", pal->name, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+  return true;
 }
 
 void ui_set_connected(bool connected) {
@@ -341,10 +362,9 @@ void ui_set_battery(int percent, bool low) {
 }
 
 void ui_set_air(bool on, bool calibrated) {
-  static int last = -1;
   int state = on ? (calibrated ? 2 : 1) : 0;
-  if (state == last) return;
-  last = state;
+  if (state == s_air_state) return;
+  s_air_state = state;
   if (state == 2) {
     lv_label_set_text(air_lbl, "Air: ON");
     lv_obj_set_style_bg_color(air_btn, COLOR_BUTTON, 0);

@@ -7,6 +7,8 @@ static lv_obj_t *lamps[MAX_LAMPS];
 static int lamp_count = 0;
 static bool lamps_connected = false;
 
+void ui_widgets_reset() { lamp_count = 0; }
+
 lv_obj_t *make_label(lv_obj_t *parent, lv_color_t color) {
   lv_obj_t *l = lv_label_create(parent);
   lv_obj_set_style_text_color(l, color, 0);
