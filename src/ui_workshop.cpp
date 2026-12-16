@@ -1,0 +1,81 @@
+// Workshop page: turn Wi-Fi editing on/off and show where to connect + the PIN.
+#include "ui_pages.h"
+#include "ui_theme.h"
+#include "ui_widgets.h"
+#include "web_config.h"
+
+static lv_obj_t *wifi_btn, *wifi_lbl, *info, *pin_lbl, *forget_btn;
+static uint32_t shown_version = 0;
+
+static void on_wifi(lv_event_t *e) { web_set_enabled(!web_enabled()); }
+static void on_forget(lv_event_t *e) { web_forget_wifi(); }
+
+static void refresh() {
+  shown_version = web_version();
+  bool on = web_enabled();
+  lv_label_set_text(wifi_lbl, on ? "Wi-Fi: ON" : "Wi-Fi: OFF");
+  lv_obj_set_style_bg_color(wifi_btn, on ? SHIRE_GREEN : SHIRE_PARCHMENT_DARK, 0);
+  lv_obj_set_style_border_color(wifi_btn, on ? SHIRE_EMERALD_LIGHT : SHIRE_BROWN, 0);
+  lv_obj_set_style_text_color(wifi_lbl, on ? SHIRE_PARCHMENT : SHIRE_BROWN, 0);
+
+  String note = web_note();
+  String text;
+  switch (web_mode()) {
+    case WEB_OFF:
+      text = web_home_ssid().length()
+                 ? "Turn on to edit macros\nfrom your phone.\n\nHome Wi-Fi: " + web_home_ssid()
+                 : "Turn on to edit macros\nfrom your phone.";
+      break;
+    case WEB_CONNECTING:
+      text = "Joining " + web_home_ssid() + "...";
+      break;
+    case WEB_ONLINE:
+      text = "On your phone open:\nairmouse.local\nor " + web_address();
+      break;
+    case WEB_SETUP_AP:
+      text = (note.length() ? note + "\n" : String("")) + "Join Wi-Fi: " + web_ap_name() +
+             "\nPassword: " + web_ap_pass() + "\nTap \"Sign in\" on your phone\nor open " + web_address();
+      break;
+  }
+  lv_label_set_text(info, text.c_str());
+
+  bool show_pin = web_mode() == WEB_ONLINE || web_mode() == WEB_SETUP_AP;
+  if (show_pin) {
+    lv_label_set_text_fmt(pin_lbl, "PIN  %s", web_pin().c_str());
+    lv_obj_clear_flag(pin_lbl, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_add_flag(pin_lbl, LV_OBJ_FLAG_HIDDEN);
+  }
+
+  if (web_home_ssid().length()) lv_obj_clear_flag(forget_btn, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(forget_btn, LV_OBJ_FLAG_HIDDEN);
+}
+
+void page_workshop_build(lv_obj_t *page) {
+  make_page_title(page, "Workshop", 6);
+
+  wifi_btn = make_oak_button(page, 176, 38, "", &wifi_lbl);
+  lv_obj_set_style_text_font(wifi_lbl, &lv_font_montserrat_20, 0);
+  lv_obj_align(wifi_btn, LV_ALIGN_TOP_MID, 0, 46);
+  lv_obj_add_event_cb(wifi_btn, on_wifi, LV_EVENT_CLICKED, nullptr);
+
+  info = make_label(page, SHIRE_BROWN);
+  lv_obj_set_width(info, 212);
+  lv_label_set_long_mode(info, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 94);
+
+  pin_lbl = make_label(page, SHIRE_GREEN_DARK);
+  lv_obj_set_style_text_font(pin_lbl, &lv_font_montserrat_28, 0);
+  lv_obj_align(pin_lbl, LV_ALIGN_TOP_MID, 0, 186);
+
+  forget_btn = make_oak_button(page, 170, 28, "Hold to forget Wi-Fi");
+  lv_obj_align(forget_btn, LV_ALIGN_TOP_MID, 0, 228);
+  lv_obj_add_event_cb(forget_btn, on_forget, LV_EVENT_LONG_PRESSED, nullptr);
+
+  refresh();
+}
+
+void page_workshop_poll() {
+  if (info && shown_version != web_version()) refresh();
+}

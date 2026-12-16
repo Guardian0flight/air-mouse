@@ -1,0 +1,155 @@
+#include "display.h"
+#include "board_pins.h"
+#include <Arduino.h>
+#include <Wire.h>
+#include "i2c_bus.h"
+#include "power.h"
+#include <Arduino_GFX_Library.h>
+#include <esp_heap_caps.h>
+
+static Arduino_DataBus *bus = new Arduino_ESP32SPI(LCD_DC, LCD_CS, LCD_SCK, LCD_MOSI, GFX_NOT_DEFINED);
+static Arduino_GFX *gfx = new Arduino_ST7789(bus, LCD_RST, 0 /*rotation*/, true /*IPS*/,
+                                              LCD_WIDTH, LCD_HEIGHT,
+                                              0, LCD_ROW_OFFSET, 0, LCD_ROW_OFFSET);
+
+static const int BL_CHANNEL = 0;
+static const int BUF_LINES = 40;
+
+static lv_disp_draw_buf_t draw_buf;
+static lv_disp_drv_t disp_drv;
+static lv_indev_drv_t indev_drv;
+
+static bool s_touch_ok = false;
+static bool s_pressed = false;
+static int16_t s_x = 0, s_y = 0;
+
+// ---------------- CST816T touch (minimal driver) ----------------
+static bool cst816_write(uint8_t reg, uint8_t val) {
+  I2CLock lock;
+  Wire.beginTransmission(CST816_ADDR);
+  Wire.write(reg);
+  Wire.write(val);
+  return Wire.endTransmission() == 0;
+}
+
+static bool cst816_begin() {
+  pinMode(TP_INT, INPUT_PULLUP);
+  pinMode(TP_RST, OUTPUT);
+  digitalWrite(TP_RST, LOW);
+  delay(10);
+  digitalWrite(TP_RST, HIGH);
+  delay(60);
+  {
+    I2CLock lock;
+    Wire.beginTransmission(CST816_ADDR);
+    if (Wire.endTransmission() != 0) return false;
+  }
+  cst816_write(0xFE, 0x01);  // DisAutoSleep: keep answering on I2C
+  return true;
+}
+
+// Reads finger count + first point. Returns false if no finger.
+static bool cst816_read(int16_t &x, int16_t &y) {
+  I2CLock lock;
+  Wire.beginTransmission(CST816_ADDR);
+  Wire.write(0x02);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((uint8_t)CST816_ADDR, (uint8_t)5) != 5) return false;
+  uint8_t fingers = Wire.read();
+  uint8_t xh = Wire.read(), xl = Wire.read();
+  uint8_t yh = Wire.read(), yl = Wire.read();
+  if (fingers == 0) return false;
+  x = ((xh & 0x0F) << 8) | xl;
+  y = ((yh & 0x0F) << 8) | yl;
+  if (x >= LCD_WIDTH) x = LCD_WIDTH - 1;
+  if (y >= LCD_HEIGHT) y = LCD_HEIGHT - 1;
+  return true;
+}
+
+// ---------------- LVGL glue ----------------
+void display_push(int x, int y, int w, int h, const uint16_t *pixels) {
+  gfx->draw16bitRGBBitmap(x, y, (uint16_t *)pixels, w, h);
+}
+
+static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
+  uint32_t w = area->x2 - area->x1 + 1;
+  uint32_t h = area->y2 - area->y1 + 1;
+  gfx->draw16bitRGBBitmap(area->x1, area->y1, (uint16_t *)&color_p->full, w, h);
+  lv_disp_flush_ready(drv);
+}
+
+static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
+  int16_t x, y;
+  static bool waking = false;  // finger that woke the screen: ignore it until lifted
+  bool touched = s_touch_ok && cst816_read(x, y);
+  if (touched && (waking || power_screen_off())) {
+    if (!waking) power_wake();
+    waking = true;
+    data->state = LV_INDEV_STATE_REL;
+    return;
+  }
+  waking = false;
+  if (touched) {
+    power_activity();
+    s_x = x;
+    s_y = y;
+    s_pressed = true;
+    data->point.x = x;
+    data->point.y = y;
+    data->state = LV_INDEV_STATE_PR;
+  } else {
+    s_pressed = false;
+    data->state = LV_INDEV_STATE_REL;
+  }
+}
+
+void display_set_brightness(uint8_t level) { ledcWrite(BL_CHANNEL, level); }
+
+bool display_begin() {
+  ledcSetup(BL_CHANNEL, 5000, 8);
+  ledcAttachPin(LCD_BL, BL_CHANNEL);
+  display_set_brightness(0);
+
+  if (!gfx->begin(40000000)) {
+    Serial.println("[display] gfx->begin failed");
+    return false;
+  }
+  gfx->fillScreen(BLACK);
+  display_set_brightness(200);
+
+  s_touch_ok = cst816_begin();
+  Serial.printf("[touch] CST816 %s\n", s_touch_ok ? "found" : "NOT found");
+
+  lv_init();
+  size_t buf_px = LCD_WIDTH * BUF_LINES;
+  lv_color_t *buf1 = (lv_color_t *)heap_caps_malloc(buf_px * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  lv_color_t *buf2 = (lv_color_t *)heap_caps_malloc(buf_px * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  if (!buf1 || !buf2) {
+    Serial.println("[display] LVGL buffer alloc failed");
+    return false;
+  }
+  lv_disp_draw_buf_init(&draw_buf, buf1, buf2, buf_px);
+
+  lv_disp_drv_init(&disp_drv);
+  disp_drv.hor_res = LCD_WIDTH;
+  disp_drv.ver_res = LCD_HEIGHT;
+  disp_drv.flush_cb = flush_cb;
+  disp_drv.draw_buf = &draw_buf;
+  lv_disp_drv_register(&disp_drv);
+
+  lv_indev_drv_init(&indev_drv);
+  indev_drv.type = LV_INDEV_TYPE_POINTER;
+  indev_drv.read_cb = touch_cb;
+  lv_indev_drv_register(&indev_drv);
+  return true;
+}
+
+void display_loop() { lv_timer_handler(); }
+
+bool touch_ok() { return s_touch_ok; }
+
+bool touch_last(int16_t &x, int16_t &y) {
+  x = s_x;
+  y = s_y;
+  return s_pressed;
+}
