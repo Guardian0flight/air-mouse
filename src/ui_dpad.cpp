@@ -5,6 +5,7 @@
 //   tap          -> Enter (OK)
 #include "ui_pages.h"
 #include "ui_theme.h"
+#include "ui_config.h"
 #include "ui_widgets.h"
 #include "ble_hid.h"
 #include "air_mouse.h"
@@ -43,13 +44,13 @@ static const char *symbol_for(uint8_t key) {
     case KEY_DOWN: return LV_SYMBOL_DOWN;
     case KEY_LEFT: return LV_SYMBOL_LEFT;
     case KEY_RIGHT: return LV_SYMBOL_RIGHT;
-    default: return "OK";
+    default: return LABEL_DPAD_CENTRE;
   }
 }
 
 static void reset_label(lv_timer_t *t) {
-  lv_label_set_text(pad_label, "OK");
-  lv_obj_set_style_text_color(pad_label, SHIRE_BROWN_LIGHT, 0);
+  lv_label_set_text(pad_label, LABEL_DPAD_CENTRE);
+  lv_obj_set_style_text_color(pad_label, COLOR_TEXT_SOFT, 0);
   lv_timer_pause(t);
 }
 
@@ -60,7 +61,7 @@ static void send(uint8_t key) {
   Serial.printf("[pad] key 0x%02X\n", key);
   // Show what was sent in the middle of the pad for a moment
   lv_label_set_text(pad_label, symbol_for(key));
-  lv_obj_set_style_text_color(pad_label, SHIRE_GREEN_DARK, 0);
+  lv_obj_set_style_text_color(pad_label, COLOR_TITLE, 0);
   lv_timer_reset(label_reset_timer);
   lv_timer_resume(label_reset_timer);
 }
@@ -127,22 +128,22 @@ static void make_key_button(lv_obj_t *page, const char *text, lv_align_t align, 
 
 static void edge_hint(lv_obj_t *parent, const char *symbol, lv_align_t align, lv_coord_t x,
                       lv_coord_t y) {
-  lv_obj_t *l = make_label(parent, SHIRE_SILVER_DARK);
+  lv_obj_t *l = make_label(parent, COLOR_ACCENT);
   lv_label_set_text(l, symbol);
   lv_obj_align(l, align, x, y);
 }
 
 void page_dpad_build(lv_obj_t *page) {
-  make_page_title(page, "D-pad", 6);
+  make_page_title(page, TITLE_DPAD, 6);
 
   // The swipe pad: parchment panel in an oak frame. It owns its touches, so
   // swiping on it never switches pages.
   pad = lv_obj_create(page);
   lv_obj_set_size(pad, 204, 174);
   lv_obj_align(pad, LV_ALIGN_TOP_MID, 0, 46);
-  lv_obj_set_style_bg_color(pad, SHIRE_PARCHMENT_DARK, 0);
-  lv_obj_set_style_border_color(pad, SHIRE_BROWN, 0);
-  lv_obj_set_style_border_color(pad, SHIRE_EMERALD_LIGHT, LV_STATE_PRESSED);
+  lv_obj_set_style_bg_color(pad, COLOR_PANEL, 0);
+  lv_obj_set_style_border_color(pad, COLOR_BORDER, 0);
+  lv_obj_set_style_border_color(pad, COLOR_ACTIVE, LV_STATE_PRESSED);
   lv_obj_set_style_border_width(pad, 3, 0);
   lv_obj_set_style_radius(pad, 24, 0);
   lv_obj_set_style_pad_all(pad, 0, 0);
@@ -156,14 +157,14 @@ void page_dpad_build(lv_obj_t *page) {
   edge_hint(pad, LV_SYMBOL_LEFT, LV_ALIGN_LEFT_MID, 10, 0);
   edge_hint(pad, LV_SYMBOL_RIGHT, LV_ALIGN_RIGHT_MID, -10, 0);
 
-  pad_label = make_label(pad, SHIRE_BROWN_LIGHT);
-  lv_label_set_text(pad_label, "OK");
+  pad_label = make_label(pad, COLOR_TEXT_SOFT);
+  lv_label_set_text(pad_label, LABEL_DPAD_CENTRE);
   lv_obj_set_style_text_font(pad_label, &lv_font_montserrat_28, 0);
   lv_obj_center(pad_label);
 
   label_reset_timer = lv_timer_create(reset_label, 220, nullptr);
   lv_timer_pause(label_reset_timer);
 
-  make_key_button(page, "Back", LV_ALIGN_BOTTOM_LEFT, 18, KEY_ESC);
-  make_key_button(page, "Menu", LV_ALIGN_BOTTOM_RIGHT, -18, KEY_MENU);
+  make_key_button(page, LABEL_DPAD_BACK, LV_ALIGN_BOTTOM_LEFT, 18, KEY_ESC);
+  make_key_button(page, LABEL_DPAD_MENU, LV_ALIGN_BOTTOM_RIGHT, -18, KEY_MENU);
 }

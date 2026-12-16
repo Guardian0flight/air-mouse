@@ -13,8 +13,8 @@
 #include "power.h"
 #include "hobbit_door.h"
 #include "ui.h"
+#include "ui_config.h"
 
-static const char *DEVICE_NAME = "Shire Air Mouse";
 static bool imu_ok = false;
 
 static void update_status() {
@@ -89,7 +89,7 @@ static void poll_serial() {
       door_intro_play();
     } else if (line == "outro") {
       door_outro_play();
-      display_set_brightness(200);
+      display_set_brightness(SCREEN_BRIGHTNESS);
     } else if (line.startsWith("doorf ")) {  // doorf i|o <ms>: show one animation frame
       door_debug_frame(line.charAt(6) == 'o', line.substring(8).toInt());
     } else if (line == "doorclear") {

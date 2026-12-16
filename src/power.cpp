@@ -7,12 +7,14 @@
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
 #include "ui_theme.h"
+#include "ui_config.h"
 
 // ---- Tuning ----
-static const uint8_t BRIGHT = 200;
-static const uint8_t DIM = 35;
-static const uint32_t DIM_AFTER_MS = 30000;
-static const uint32_t OFF_AFTER_MS = 90000;
+// Brightness and sleep timings: see ui_config.h
+static const uint8_t BRIGHT = SCREEN_BRIGHTNESS;
+static const uint8_t DIM = SCREEN_DIM_LEVEL;
+static const uint32_t DIM_AFTER_MS = SCREEN_DIM_AFTER_S * 1000UL;
+static const uint32_t OFF_AFTER_MS = SCREEN_OFF_AFTER_S * 1000UL;
 static const uint32_t PWR_HOLD_MS = 2000;   // hold PWR this long to switch off
 // The PWR button's resting level is learned after start-up (it may still be held
 // from switching on), so a wrong guess can never make the remote switch itself off.
@@ -76,12 +78,12 @@ static void show_off_prompt() {
   if (s_prompt) return;
   s_prompt = lv_obj_create(lv_layer_top());
   lv_obj_set_size(s_prompt, LV_HOR_RES, LV_VER_RES);
-  lv_obj_set_style_bg_color(s_prompt, SHIRE_PARCHMENT, 0);
+  lv_obj_set_style_bg_color(s_prompt, COLOR_PROMPT_BG, 0);
   lv_obj_set_style_border_width(s_prompt, 0, 0);
   lv_obj_t *l = lv_label_create(s_prompt);
   lv_label_set_text(l, "Farewell!\n\nRelease to\nswitch off");
   lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_color(l, SHIRE_GREEN_DARK, 0);
+  lv_obj_set_style_text_color(l, COLOR_TITLE, 0);
   lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);
   lv_obj_center(l);
 }

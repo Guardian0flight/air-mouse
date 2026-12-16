@@ -1,6 +1,7 @@
 // Workshop page: turn Wi-Fi editing on/off and show where to connect + the PIN.
 #include "ui_pages.h"
 #include "ui_theme.h"
+#include "ui_config.h"
 #include "ui_widgets.h"
 #include "web_config.h"
 
@@ -14,9 +15,9 @@ static void refresh() {
   shown_version = web_version();
   bool on = web_enabled();
   lv_label_set_text(wifi_lbl, on ? "Wi-Fi: ON" : "Wi-Fi: OFF");
-  lv_obj_set_style_bg_color(wifi_btn, on ? SHIRE_GREEN : SHIRE_PARCHMENT_DARK, 0);
-  lv_obj_set_style_border_color(wifi_btn, on ? SHIRE_EMERALD_LIGHT : SHIRE_BROWN, 0);
-  lv_obj_set_style_text_color(wifi_lbl, on ? SHIRE_PARCHMENT : SHIRE_BROWN, 0);
+  lv_obj_set_style_bg_color(wifi_btn, on ? COLOR_BUTTON : COLOR_PANEL, 0);
+  lv_obj_set_style_border_color(wifi_btn, on ? COLOR_ACTIVE : COLOR_BORDER, 0);
+  lv_obj_set_style_text_color(wifi_lbl, on ? COLOR_TEXT_ON_BUTTON : COLOR_TEXT, 0);
 
   String note = web_note();
   String text;
@@ -52,20 +53,20 @@ static void refresh() {
 }
 
 void page_workshop_build(lv_obj_t *page) {
-  make_page_title(page, "Workshop", 6);
+  make_page_title(page, TITLE_WORKSHOP, 6);
 
   wifi_btn = make_oak_button(page, 176, 38, "", &wifi_lbl);
   lv_obj_set_style_text_font(wifi_lbl, &lv_font_montserrat_20, 0);
   lv_obj_align(wifi_btn, LV_ALIGN_TOP_MID, 0, 46);
   lv_obj_add_event_cb(wifi_btn, on_wifi, LV_EVENT_CLICKED, nullptr);
 
-  info = make_label(page, SHIRE_BROWN);
+  info = make_label(page, COLOR_TEXT);
   lv_obj_set_width(info, 212);
   lv_label_set_long_mode(info, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 94);
 
-  pin_lbl = make_label(page, SHIRE_GREEN_DARK);
+  pin_lbl = make_label(page, COLOR_TITLE);
   lv_obj_set_style_text_font(pin_lbl, &lv_font_montserrat_28, 0);
   lv_obj_align(pin_lbl, LV_ALIGN_TOP_MID, 0, 186);
 

@@ -5,13 +5,14 @@
 #include <esp_heap_caps.h>
 #include "display.h"
 #include "ui_theme.h"
+#include "ui_config.h"
 
 // The scene is drawn fresh each frame onto a full-screen canvas laid over the UI.
 // Everything is placed relative to the door's centre and scaled by `s`, which is how
 // we "walk in" through the doorway.
 static const int W = 240, H = 280;
 static const float CX = 120, CY = 112, R = 72;  // door centre and radius
-static const uint8_t BRIGHT = 200;               // matches the power module's normal level
+static const uint8_t BRIGHT = SCREEN_BRIGHTNESS;
 
 static lv_obj_t *canvas;      // hidden: only used as a target for drawing the caption
 static void *buf;             // the frame we draw, sent straight to the panel
@@ -38,7 +39,7 @@ static Frame intro_at(uint32_t ms) {
   f.brightness = (int)(BRIGHT * ease_out(span(ms, 0, 450)));
   f.open = ease_io(span(ms, 650, 1450));
   f.scale = 1 + 3.2f * ease_in(span(ms, 1350, 2100));
-  f.text = "Shire Air Mouse";
+  f.text = INTRO_CAPTION;
   f.text_opa = (uint8_t)(255 * (1 - span(ms, 1300, 1600)));
   f.opa = (uint8_t)(255 * (1 - span(ms, 2050, 2400)));
   f.done = ms >= 2400;
@@ -50,7 +51,7 @@ static Frame outro_at(uint32_t ms) {
   f.opa = (uint8_t)(255 * span(ms, 0, 300));
   f.scale = 1 + 3.2f * (1 - ease_out(span(ms, 250, 1000)));
   f.open = 1 - ease_io(span(ms, 1000, 1750));
-  f.text = "Farewell!";
+  f.text = OUTRO_CAPTION;
   f.text_opa = (uint8_t)(255 * span(ms, 1450, 1750));
   f.brightness = ms < 1950 ? -1 : (int)(BRIGHT * (1 - span(ms, 1950, 2400)));
   f.done = ms >= 2450;
@@ -143,7 +144,7 @@ static void seg(float x0, float y0, float x1, float y1, lv_color_t c, float w, u
 static const int GLOW_STEPS = 9;
 static float glow_r(int i) { return R * (0.95f - i * 0.085f); }
 static lv_color_t glow_c(int i) {
-  return lv_color_mix(lv_color_hex(0xFDEBB5), lv_color_hex(0xC47F25), (uint8_t)(255 * i / (GLOW_STEPS - 1)));
+  return lv_color_mix(DOOR_GLOW_CENTRE, DOOR_GLOW_EDGE, (uint8_t)(255 * i / (GLOW_STEPS - 1)));
 }
 
 static lv_color_t *bg_cache;  // everything but the door, at scale 1 (reused while it swings)
@@ -153,7 +154,7 @@ static void draw_background() {
   // (Farthest screen corner from the door centre is ~205 px away.)
   const float FAR = 206;
   if (R * g_s >= FAR) {
-    lv_color_t c = lv_color_hex(0x7A4A1E);
+    lv_color_t c = DOOR_HALL;
     for (int i = 0; i < GLOW_STEPS; i++) {
       if (glow_r(i) * g_s >= FAR) c = glow_c(i);
     }
@@ -162,7 +163,7 @@ static void draw_background() {
   }
   {
   // Sky
-  lv_color_t sky_top = lv_color_hex(0xA9D1DE), sky_bot = lv_color_hex(0xEAF2D3);
+  lv_color_t sky_top = DOOR_SKY_TOP, sky_bot = DOOR_SKY_BOTTOM;
   for (int y = 0; y < H; y++) {
     lv_color_t c = lv_color_mix(sky_bot, sky_top, (uint8_t)(255 * y / H));
     lv_color_t *row = px + y * W;
@@ -171,60 +172,60 @@ static void draw_background() {
 
   // The hill rises well above the door: only a strip of sky shows at the top.
   // Darker rim along the crest, then the main slope, lighter further down.
-  fill_ellipse(CX, CY + 380, 362, 490, lv_color_hex(0x4F7D2C));
-  fill_ellipse(CX, CY + 384, 352, 478, lv_color_hex(0x5E8F32));
-  fill_ellipse(CX, CY + 430, 330, 420, lv_color_hex(0x6E9F3A));
+  fill_ellipse(CX, CY + 380, 362, 490, DOOR_HILL_RIM);
+  fill_ellipse(CX, CY + 384, 352, 478, DOOR_HILL);
+  fill_ellipse(CX, CY + 430, 330, 420, DOOR_HILL_LIGHT);
   // Grass tufts along the crest
   for (int i = 0; i < 11; i++) {
     float x = 8 + i * 22.4f;
     float dx = (x - CX) / 362;
     float y = CY + 380 - 490 * sqrtf(fmaxf(0, 1 - dx * dx)) + 2;
-    seg(x, y, x - 3, y - 6, lv_color_hex(0x4F7D2C), 2);
-    seg(x + 4, y, x + 5, y - 7, lv_color_hex(0x4F7D2C), 2);
+    seg(x, y, x - 3, y - 6, DOOR_HILL_RIM, 2);
+    seg(x + 4, y, x + 5, y - 7, DOOR_HILL_RIM, 2);
   }
 
   // Stone path down from the door, widening toward us
-  fill_trap(CY + R + 8, CX - 26, CX + 26, H + 40, CX - 80, CX + 80, lv_color_hex(0xC9B48A));
+  fill_trap(CY + R + 8, CX - 26, CX + 26, H + 40, CX - 80, CX + 80, DOOR_PATH);
   for (int i = 0; i < 4; i++) {  // flagstone joints
     float t = 0.18f + i * 0.22f;
     float y = CY + R + 8 + t * (H + 32 - CY - R);
     float hw = 26 + t * 54;
-    seg(CX - hw + 3, y, CX + hw - 3, y, lv_color_hex(0xA8936A), 1.5f);
+    seg(CX - hw + 3, y, CX + hw - 3, y, DOOR_PATH_JOINTS, 1.5f);
   }
 
   // Bushes either side of the doorstep
-  fill_ellipse(CX - 92, CY + 74, 26, 18, lv_color_hex(0x3F6424));
-  fill_ellipse(CX - 96, CY + 70, 19, 13, lv_color_hex(0x4F7D2C));
-  fill_ellipse(CX + 92, CY + 74, 26, 18, lv_color_hex(0x3F6424));
-  fill_ellipse(CX + 96, CY + 70, 19, 13, lv_color_hex(0x4F7D2C));
+  fill_ellipse(CX - 92, CY + 74, 26, 18, DOOR_EARTH);
+  fill_ellipse(CX - 96, CY + 70, 19, 13, DOOR_HILL_RIM);
+  fill_ellipse(CX + 92, CY + 74, 26, 18, DOOR_EARTH);
+  fill_ellipse(CX + 96, CY + 70, 19, 13, DOOR_HILL_RIM);
 
   // Flowers on the hillside
   static const float flowers[][2] = {{18, 60}, {222, 52}, {14, 120}, {226, 116}, {22, 232}, {218, 236},
                                      {60, 252}, {180, 252}};
   for (int i = 0; i < 8; i++) {
-    lv_color_t c = i % 3 == 0 ? lv_color_hex(0xF2D04B) : i % 3 == 1 ? lv_color_hex(0xF6F1E4) : lv_color_hex(0xD98BA6);
+    lv_color_t c = i % 3 == 0 ? DOOR_FLOWER_1 : i % 3 == 1 ? DOOR_FLOWER_2 : DOOR_FLOWER_3;
     fill_ellipse(flowers[i][0], flowers[i][1], 3.2f, 3.2f, c);
-    fill_ellipse(flowers[i][0], flowers[i][1], 1.2f, 1.2f, lv_color_hex(0xE08A2E));
+    fill_ellipse(flowers[i][0], flowers[i][1], 1.2f, 1.2f, DOOR_FLOWER_CENTRE);
   }
 
   // The door is dug into the hill: a shadowed earth ring around the stonework,
   // with turf hanging over the top of it
-  fill_ellipse(CX, CY + 2, R + 22, R + 21, lv_color_hex(0x3F6424));
+  fill_ellipse(CX, CY + 2, R + 22, R + 21, DOOR_EARTH);
   for (int i = 0; i < 9; i++) {
     float a = (float)M_PI * (1.12f + i * 0.095f);  // across the top of the arch
     float x = CX + cosf(a) * (R + 19), y = CY + sinf(a) * (R + 19);
-    seg(x, y, x + cosf(a) * 7 - 2, y + sinf(a) * 7, lv_color_hex(0x5E8F32), 2.4f);
+    seg(x, y, x + cosf(a) * 7 - 2, y + sinf(a) * 7, DOOR_HILL, 2.4f);
   }
 
   // Stone door surround, with joints, and the oak frame inside it
-  fill_ellipse(CX, CY, R + 15, R + 15, lv_color_hex(0x9C8E74));
+  fill_ellipse(CX, CY, R + 15, R + 15, DOOR_STONE);
   for (int i = 0; i < 14; i++) {
     float a = i * 2 * (float)M_PI / 14;
     seg(CX + cosf(a) * (R + 7), CY + sinf(a) * (R + 7), CX + cosf(a) * (R + 14), CY + sinf(a) * (R + 14),
-        lv_color_hex(0x766A55), 1.5f);
+        DOOR_STONE_JOINTS, 1.5f);
   }
-  fill_ellipse(CX, CY, R + 6, R + 6, SHIRE_BROWN);
-  fill_ellipse(CX, CY, R, R, lv_color_hex(0x7A4A1E));
+  fill_ellipse(CX, CY, R + 6, R + 6, DOOR_FRAME);
+  fill_ellipse(CX, CY, R, R, DOOR_HALL);
   }
 inside:
   // Inside: a warm, lamplit hall
@@ -258,10 +259,10 @@ static void draw_scene(const Frame &f) {
   if (a > 0.8f) {
     float dcx = CX - R + a;
     float shade = f.open;  // turns away from the light as it opens
-    lv_color_t green = lv_color_mix(lv_color_hex(0x1E3512), SHIRE_GREEN, (uint8_t)(255 * shade * 0.6f));
-    lv_color_t green_lit = lv_color_mix(lv_color_hex(0x2A4A1B), lv_color_hex(0x4C8034), (uint8_t)(255 * shade * 0.6f));
+    lv_color_t green = lv_color_mix(DOOR_GREEN_SHADE, DOOR_GREEN, (uint8_t)(255 * shade * 0.6f));
+    lv_color_t green_lit = lv_color_mix(DOOR_GREEN_LIT_SHADE, DOOR_GREEN_LIT, (uint8_t)(255 * shade * 0.6f));
     // door thickness, seen as it turns
-    if (f.open > 0.02f) fill_ellipse(dcx + 4 * f.open, CY, a, R - 1, lv_color_hex(0x3B2A16));
+    if (f.open > 0.02f) fill_ellipse(dcx + 4 * f.open, CY, a, R - 1, DOOR_EDGE);
     fill_ellipse(dcx, CY, a, R, green);
     fill_ellipse(dcx - a * 0.04f, CY - R * 0.04f, a * 0.88f, R * 0.88f, green_lit);
     // planks
@@ -269,13 +270,13 @@ static void draw_scene(const Frame &f) {
       float fx = i / 4.0f;
       float x = dcx + fx * a * 0.88f;
       float yext = R * 0.88f * sqrtf(fmaxf(0, 1 - fx * fx)) * 0.94f;
-      seg(x, CY - yext, x, CY + yext, lv_color_hex(0x223D16), 1.2f, 160);
+      seg(x, CY - yext, x, CY + yext, DOOR_PLANKS, 1.2f, 160);
     }
     // brass knob, in the very middle as hobbit doors have it
     float kw = 8 * (a / R) + 1.5f;
-    fill_ellipse(dcx, CY, kw, 8, lv_color_hex(0x8C6B1F));
-    fill_ellipse(dcx - kw * 0.12f, CY - 1.2f, kw * 0.72f, 6, SHIRE_GOLD);
-    fill_ellipse(dcx - kw * 0.3f, CY - 3.2f, kw * 0.28f, 1.8f, lv_color_hex(0xFFF2B8));
+    fill_ellipse(dcx, CY, kw, 8, DOOR_KNOB_SHADOW);
+    fill_ellipse(dcx - kw * 0.12f, CY - 1.2f, kw * 0.72f, 6, DOOR_KNOB);
+    fill_ellipse(dcx - kw * 0.3f, CY - 3.2f, kw * 0.28f, 1.8f, DOOR_KNOB_SHINE);
   }
   lv_obj_invalidate(canvas);
 
@@ -284,11 +285,11 @@ static void draw_scene(const Frame &f) {
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.font = &lv_font_montserrat_20;
-    ld.color = lv_color_hex(0xFFF8E1);
+    ld.color = DOOR_CAPTION;
     ld.opa = f.text_opa;
     ld.align = LV_TEXT_ALIGN_CENTER;
     lv_draw_label_dsc_t sh = ld;  // soft shadow so it reads over the path
-    sh.color = lv_color_hex(0x2A3A16);
+    sh.color = DOOR_CAPTION_SHADOW;
     sh.opa = f.text_opa / 2;
     lv_canvas_draw_text(canvas, 1, (lv_coord_t)lroundf(ty(CY + R + 26)) + 1, W, &sh, f.text);
     lv_canvas_draw_text(canvas, 0, (lv_coord_t)lroundf(ty(CY + R + 26)), W, &ld, f.text);
@@ -365,7 +366,7 @@ static void play(Frame (*at)(uint32_t)) {
 }
 
 void door_intro_play() {
-  play(intro_at);
+  if (SHOW_INTRO) play(intro_at);
   close_canvas();
   lv_obj_invalidate(lv_scr_act());  // hand the screen back to LVGL
   lv_refr_now(nullptr);
@@ -373,7 +374,7 @@ void door_intro_play() {
 }
 
 void door_outro_play() {
-  play(outro_at);
+  if (SHOW_OUTRO) play(outro_at);
   display_set_brightness(0);
   close_canvas();
 }

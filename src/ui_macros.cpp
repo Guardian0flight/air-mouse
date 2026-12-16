@@ -3,6 +3,7 @@
 // longer macros run once per tap.
 #include "ui_pages.h"
 #include "ui_theme.h"
+#include "ui_config.h"
 #include "ui_widgets.h"
 #include "macros.h"
 #include "air_mouse.h"
@@ -28,11 +29,11 @@ static lv_obj_t *make_tile(lv_obj_t *parent, const String &name, int index) {
   lv_obj_t *t = lv_btn_create(parent);
   lv_obj_set_size(t, 68, 58);
   lv_obj_set_style_radius(t, 16, 0);
-  lv_obj_set_style_bg_color(t, SHIRE_GREEN, 0);
-  lv_obj_set_style_bg_color(t, SHIRE_GREEN_DARK, LV_STATE_PRESSED);
-  lv_obj_set_style_border_color(t, SHIRE_BROWN, 0);
+  lv_obj_set_style_bg_color(t, COLOR_BUTTON, 0);
+  lv_obj_set_style_bg_color(t, COLOR_BUTTON_PRESSED, LV_STATE_PRESSED);
+  lv_obj_set_style_border_color(t, COLOR_BORDER, 0);
   lv_obj_set_style_border_width(t, 3, 0);
-  lv_obj_set_style_outline_color(t, SHIRE_SILVER_DARK, 0);
+  lv_obj_set_style_outline_color(t, COLOR_ACCENT, 0);
   lv_obj_set_style_outline_width(t, 1, 0);
   lv_obj_set_style_outline_pad(t, 0, 0);
   lv_obj_set_style_shadow_width(t, 0, 0);
@@ -43,7 +44,7 @@ static lv_obj_t *make_tile(lv_obj_t *parent, const String &name, int index) {
   lv_obj_clear_flag(t, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
   lv_obj_add_event_cb(t, on_tile, LV_EVENT_ALL, (void *)(intptr_t)index);
 
-  lv_obj_t *l = make_label(t, SHIRE_PARCHMENT);
+  lv_obj_t *l = make_label(t, COLOR_TEXT_ON_BUTTON);
   lv_label_set_text(l, name.c_str());
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(l, lv_pct(100));
@@ -57,14 +58,14 @@ static void rebuild() {
   std::vector<Macro> list = macros_get_all();
   for (size_t i = 0; i < list.size(); i++) make_tile(grid, list[i].name, i);
   if (list.empty()) {
-    lv_obj_t *l = make_label(grid, SHIRE_BROWN_LIGHT);
-    lv_label_set_text(l, "No macros yet");
+    lv_obj_t *l = make_label(grid, COLOR_TEXT_SOFT);
+    lv_label_set_text(l, TEXT_NO_MACROS);
   }
   built_version = macros_version();
 }
 
 void page_macros_build(lv_obj_t *page) {
-  make_page_title(page, "Macros", 6);
+  make_page_title(page, TITLE_MACROS, 6);
 
   grid = lv_obj_create(page);
   lv_obj_remove_style_all(grid);

@@ -1,4 +1,5 @@
 #include "ble_hid.h"
+#include "ui_config.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
@@ -75,7 +76,7 @@ void ble_hid_begin(const char *name) {
   in_keyboard = hid->inputReport(RID_KEYBOARD);
   in_mouse = hid->inputReport(RID_MOUSE);
   in_media = hid->inputReport(RID_MEDIA);
-  hid->manufacturer()->setValue("Shire Workshop");
+  hid->manufacturer()->setValue(DEVICE_MAKER);
   hid->pnp(0x02, 0xE502, 0xA111, 0x0210);
   hid->hidInfo(0x00, 0x01);
   hid->reportMap((uint8_t *)REPORT_MAP, sizeof(REPORT_MAP));

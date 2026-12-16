@@ -81,10 +81,10 @@ static void draw_brooch(lv_obj_t *c, float bx, float by, float a_deg, float len,
   if (curl) {
     // Stem: a short silver stalk ending in a curl behind the base
     float sx = bx - ax * len * 0.16f, sy = by - ay * len * 0.16f;
-    line(c, bx + ax * 2, by + ay * 2, sx, sy, SHIRE_SILVER_DARK, 3);
+    line(c, bx + ax * 2, by + ay * 2, sx, sy, COLOR_METAL_DARK, 3);
     lv_draw_arc_dsc_t ad;
     lv_draw_arc_dsc_init(&ad);
-    ad.color = SHIRE_SILVER_DARK;
+    ad.color = COLOR_METAL_DARK;
     ad.width = 2;
     float r = len * 0.09f + 1;
     float cx = sx - nx * r, cy = sy - ny * r;
@@ -93,13 +93,13 @@ static void draw_brooch(lv_obj_t *c, float bx, float by, float a_deg, float len,
                        start, start + 270, &ad);
   }
 
-  leaf_poly(c, bx, by, a_deg, len, width, 1.6f, 0, SHIRE_SILVER_DARK);  // rim
-  leaf_poly(c, bx, by, a_deg, len, width, 0.6f, 0, SHIRE_SILVER);       // bright inner rim
+  leaf_poly(c, bx, by, a_deg, len, width, 1.6f, 0, COLOR_METAL_DARK);  // rim
+  leaf_poly(c, bx, by, a_deg, len, width, 0.6f, 0, COLOR_METAL);       // bright inner rim
   leaf_poly(c, bx, by, a_deg, len, width - 2.5f, -0.4f, -1, enamel_dark);
   leaf_poly(c, bx, by, a_deg, len, width - 2.5f, -0.4f, 1, enamel_light);
 
   if (veins) {
-    line(c, bx + ax * 1, by + ay * 1, bx + ax * len * 0.92f, by + ay * len * 0.92f, SHIRE_SILVER, 1);
+    line(c, bx + ax * 1, by + ay * 1, bx + ax * len * 0.92f, by + ay * len * 0.92f, COLOR_METAL, 1);
     for (int i = 1; i <= 4; i++) {
       float t = 0.14f + i * 0.15f;
       float px = bx + ax * len * t, py = by + ay * len * t;
@@ -107,17 +107,17 @@ static void draw_brooch(lv_obj_t *c, float bx, float by, float a_deg, float len,
       float fwd = len * 0.12f;
       for (int s = -1; s <= 1; s += 2) {
         line(c, px, py, px + ax * fwd + nx * reach * s, py + ay * fwd + ny * reach * s,
-             SHIRE_SILVER, 1, LV_OPA_80);
+             COLOR_METAL, 1, LV_OPA_80);
       }
     }
   } else {
-    line(c, bx + ax * 1, by + ay * 1, bx + ax * len * 0.85f, by + ay * len * 0.85f, SHIRE_SILVER, 1);
+    line(c, bx + ax * 1, by + ay * 1, bx + ax * len * 0.85f, by + ay * len * 0.85f, COLOR_METAL, 1);
   }
 }
 
 static void build() {
   if (c_brooch) return;
-  lv_color_t em_d = SHIRE_EMERALD, em_l = SHIRE_EMERALD_LIGHT;
+  lv_color_t em_d = COLOR_ENAMEL, em_l = COLOR_ENAMEL_LIGHT;
 
   c_brooch = make_canvas(BROOCH_W, BROOCH_H);
   draw_brooch(c_brooch, 12, BROOCH_H / 2.0f, 0, 49, 22, em_d, em_l, true, true);
@@ -125,8 +125,8 @@ static void build() {
   c_small_on = make_canvas(SMALL_W, SMALL_H);
   draw_brooch(c_small_on, 2, SMALL_H / 2.0f, 0, 18, 9, em_d, em_l, false, false);
   c_small_off = make_canvas(SMALL_W, SMALL_H);
-  draw_brooch(c_small_off, 2, SMALL_H / 2.0f, 0, 18, 9, lv_color_hex(0xB07A1E),
-              lv_color_hex(0xE0A93A), false, false);
+  draw_brooch(c_small_off, 2, SMALL_H / 2.0f, 0, 18, 9, COLOR_LAMP_WAITING,
+              COLOR_LAMP_WAITING_LT, false, false);
 
   c_knob = make_canvas(KNOB_W, KNOB_H);
   draw_brooch(c_knob, 2, KNOB_H / 2.0f, 0, 22, 11, em_d, em_l, false, false);
@@ -142,23 +142,23 @@ static void build() {
     }
     lv_draw_line_dsc_t ld;
     lv_draw_line_dsc_init(&ld);
-    ld.color = SHIRE_SILVER_DARK;
+    ld.color = COLOR_METAL_DARK;
     ld.width = 1;
     lv_canvas_draw_line(c_filigree, wave, 14, &ld);
-    line(c_filigree, mid + s * 12, cy, mid + s * 70, cy, SHIRE_SILVER_DARK, 1, LV_OPA_50);
+    line(c_filigree, mid + s * 12, cy, mid + s * 70, cy, COLOR_METAL_DARK, 1, LV_OPA_50);
     // small silver tendril leaves along the strands
     for (int k = 0; k < 3; k++) {
       float x = mid + s * (26 + k * 16);
-      leaf_poly(c_filigree, x, cy, s > 0 ? -40 : -140, 7, 4, 0, 0, SHIRE_SILVER_DARK);
+      leaf_poly(c_filigree, x, cy, s > 0 ? -40 : -140, 7, 4, 0, 0, COLOR_METAL_DARK);
     }
   }
   draw_brooch(c_filigree, mid - 10, cy, 0, 20, 10, em_d, em_l, false, false);
 
   // Faint leaf cluster for the bottom corners (no silver: kept quiet behind controls)
   c_faint = make_canvas(FAINT, FAINT);
-  leaf_poly(c_faint, 2, 2, 20, 34, 13, 0, 0, SHIRE_LEAF);
-  leaf_poly(c_faint, 2, 2, 70, 34, 13, 0, 0, SHIRE_LEAF);
-  leaf_poly(c_faint, 2, 2, 45, 44, 15, 0, 0, SHIRE_LEAF_DEEP);
+  leaf_poly(c_faint, 2, 2, 20, 34, 13, 0, 0, COLOR_LEAF);
+  leaf_poly(c_faint, 2, 2, 70, 34, 13, 0, 0, COLOR_LEAF);
+  leaf_poly(c_faint, 2, 2, 45, 44, 15, 0, 0, COLOR_LEAF_DEEP);
 }
 
 const void *brooch_src() { build(); return lv_canvas_get_img(c_brooch); }

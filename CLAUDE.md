@@ -56,7 +56,7 @@ LVGL pitfalls hit here:
 
 ## UI style
 
-Every screen uses the Shire theme: colors only from `src/ui_theme.h` (leaf greens, bark brown, silver "mithril" accents), round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
+Every screen uses the Shire theme: colors only from `src/ui_theme.h`, named by role (`COLOR_BUTTON`, `COLOR_TEXT`, ... and `DOOR_*` for the door scene), never `lv_color_hex` literals in UI code; `UI_THEME` picks a palette block (Shire default, Mirkwood dark). User-facing names, labels, captions and screen timings come from `src/ui_config.h`; `docs/CUSTOMIZING.md` is the user guide to both files, so keep it in step. Leaf greens, bark brown, silver "mithril" accents, round green door buttons, elven leaf-brooch decorations from `leaf_art.h`. Keep decorations out of title areas and away from the panel's rounded corners; keep labels plain.
 
 ## Case (`case/`)
 

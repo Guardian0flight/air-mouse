@@ -1,6 +1,7 @@
 // Screen layout: swipe left/right between pages. Gold dots at the bottom show the page.
 #include "ui.h"
 #include "ui_theme.h"
+#include "ui_config.h"
 #include "ui_widgets.h"
 #include "ui_pages.h"
 #include "leaf_art.h"
@@ -40,7 +41,7 @@ static void make_mouse_door(lv_obj_t *parent, const char *caption, uint8_t butto
   lv_obj_add_event_cb(door, on_mouse_door, LV_EVENT_ALL, (void *)(uintptr_t)button);
   lv_obj_clear_flag(door, LV_OBJ_FLAG_SCROLL_CHAIN);  // holding to drag shouldn't swipe pages
 
-  lv_obj_t *l = make_label(parent, SHIRE_GREEN_DARK);
+  lv_obj_t *l = make_label(parent, COLOR_TITLE);
   lv_label_set_text(l, caption);
   lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);
   lv_obj_align_to(l, door, LV_ALIGN_OUT_BOTTOM_MID, 0, 4);
@@ -59,9 +60,9 @@ static void on_speed(lv_event_t *e) {
 }
 
 void page_mouse_build(lv_obj_t *page) {
-  make_page_title(page, "Air Mouse", 8);
+  make_page_title(page, TITLE_MOUSE, 8);
 
-  lbl_status = make_label(page, SHIRE_BROWN);
+  lbl_status = make_label(page, COLOR_TEXT);
   lv_obj_align(lbl_status, LV_ALIGN_TOP_MID, 0, 42);
 
   lv_obj_t *vine = lv_img_create(page);  // silver filigree divider under the status line
@@ -69,8 +70,8 @@ void page_mouse_build(lv_obj_t *page) {
   lv_obj_align(vine, LV_ALIGN_TOP_MID, 0, 58);
   lv_obj_clear_flag(vine, LV_OBJ_FLAG_CLICKABLE);
 
-  make_mouse_door(page, "Left", MOUSE_LEFT, -54);
-  make_mouse_door(page, "Right", MOUSE_RIGHT, 54);
+  make_mouse_door(page, LABEL_LEFT_CLICK, MOUSE_LEFT, -54);
+  make_mouse_door(page, LABEL_RIGHT_CLICK, MOUSE_RIGHT, 54);
 
   air_btn = make_oak_button(page, 176, 38, "", &air_lbl);
   lv_obj_set_style_text_font(air_lbl, &lv_font_montserrat_20, 0);
@@ -83,7 +84,7 @@ void page_mouse_build(lv_obj_t *page) {
   lv_obj_t *plus = make_oak_button(page, 40, 30, LV_SYMBOL_PLUS);
   lv_obj_align(plus, LV_ALIGN_TOP_MID, 62, 230);
   lv_obj_add_event_cb(plus, on_speed, LV_EVENT_CLICKED, (void *)(intptr_t)1);
-  lbl_speed = make_label(page, SHIRE_BROWN);
+  lbl_speed = make_label(page, COLOR_TEXT);
   lv_obj_align(lbl_speed, LV_ALIGN_TOP_MID, 0, 236);
 }
 
@@ -113,7 +114,7 @@ void ui_show_page(int index) {
 
 // Wrap-around slide: the page view can't scroll past its ends, so a picture of the
 // current page slides out while the page view, already on the new page, slides in.
-static const uint32_t WRAP_ANIM_MS = 280;
+static const uint32_t WRAP_ANIM_MS = PAGE_WRAP_SLIDE_MS;
 static lv_obj_t *wrap_img;
 static lv_img_dsc_t *wrap_shot;
 
@@ -250,18 +251,18 @@ static void refresh_status() {
   if (s_battery >= 0 && s_battery_low) {
     lv_label_set_text_fmt(lbl_status, "Low battery %d%% - charge me!", s_battery);
   } else if (s_battery >= 0) {
-    lv_label_set_text_fmt(lbl_status, "%s  -  %d%%", s_connected ? "Connected" : "Waiting to pair",
+    lv_label_set_text_fmt(lbl_status, "%s  -  %d%%", s_connected ? TEXT_CONNECTED : TEXT_WAITING,
                           s_battery);
   } else {
-    lv_label_set_text(lbl_status, s_connected ? "Connected" : "Waiting to pair");
+    lv_label_set_text(lbl_status, s_connected ? TEXT_CONNECTED : TEXT_WAITING);
   }
   set_title_lamps(s_connected);
 }
 
 void ui_build() {
   lv_obj_t *scr = lv_scr_act();
-  lv_obj_set_style_bg_color(scr, SHIRE_PARCHMENT, 0);
-  lv_obj_set_style_bg_grad_color(scr, SHIRE_PARCHMENT_DARK, 0);
+  lv_obj_set_style_bg_color(scr, COLOR_BG_TOP, 0);
+  lv_obj_set_style_bg_grad_color(scr, COLOR_BG_BOTTOM, 0);
   lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
   lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -312,9 +313,9 @@ void ui_build() {
     lv_obj_t *d = lv_obj_create(dots);
     lv_obj_set_size(d, 8, 8);
     lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_color(d, SHIRE_GREEN, 0);
+    lv_obj_set_style_border_color(d, COLOR_BUTTON, 0);
     lv_obj_set_style_border_width(d, 2, 0);
-    lv_obj_set_style_bg_color(d, SHIRE_GREEN, 0);
+    lv_obj_set_style_bg_color(d, COLOR_BUTTON, 0);
     lv_obj_set_style_bg_opa(d, i == 0 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
     page_dots[i] = d;
@@ -335,7 +336,7 @@ void ui_set_battery(int percent, bool low) {
   if (percent == s_battery && low == s_battery_low) return;
   s_battery = percent;
   s_battery_low = low;
-  lv_obj_set_style_text_color(lbl_status, low ? lv_color_hex(0x8B2E1F) : SHIRE_BROWN, 0);
+  lv_obj_set_style_text_color(lbl_status, low ? COLOR_TEXT_WARN : COLOR_TEXT, 0);
   refresh_status();
 }
 
@@ -346,14 +347,14 @@ void ui_set_air(bool on, bool calibrated) {
   last = state;
   if (state == 2) {
     lv_label_set_text(air_lbl, "Air: ON");
-    lv_obj_set_style_bg_color(air_btn, SHIRE_GREEN, 0);
-    lv_obj_set_style_border_color(air_btn, SHIRE_EMERALD_LIGHT, 0);
-    lv_obj_set_style_text_color(air_lbl, SHIRE_PARCHMENT, 0);
+    lv_obj_set_style_bg_color(air_btn, COLOR_BUTTON, 0);
+    lv_obj_set_style_border_color(air_btn, COLOR_ACTIVE, 0);
+    lv_obj_set_style_text_color(air_lbl, COLOR_TEXT_ON_BUTTON, 0);
   } else {
     lv_label_set_text(air_lbl, state == 1 ? "Hold still..." : "Air: OFF");
-    lv_obj_set_style_bg_color(air_btn, SHIRE_PARCHMENT_DARK, 0);
-    lv_obj_set_style_border_color(air_btn, SHIRE_BROWN, 0);
-    lv_obj_set_style_text_color(air_lbl, SHIRE_BROWN, 0);
+    lv_obj_set_style_bg_color(air_btn, COLOR_PANEL, 0);
+    lv_obj_set_style_border_color(air_btn, COLOR_BORDER, 0);
+    lv_obj_set_style_text_color(air_lbl, COLOR_TEXT, 0);
   }
 }
 
